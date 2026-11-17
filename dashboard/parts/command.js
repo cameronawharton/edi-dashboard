@@ -29,14 +29,16 @@ document.addEventListener("click",async e=>{ const t=e.target;
   const rv=t.closest("[data-flagrev]"); if(rv){ await saveFlag(rv.dataset.fid,{status:rv.dataset.flagrev,reviewBy:(myTeamMember()||{}).id||null,reviewAt:new Date().toISOString()}); return; }
   const sj=t.closest("[data-stjump]"); if(sj){ const [d,m]=sj.dataset.stjump.split("|"); S.ui.st.div=d; S.ui.st.month=m; return; }
   const go=t.closest("[data-jump]"); if(go){ const jumpTo=id=>{ const el=document.getElementById(id); if(el){ if(el.tagName==="DETAILS") el.open=true; el.scrollIntoView({behavior:"smooth",block:"start"}); } return !!el; };
-    if(!jumpTo(go.dataset.jump)){ const host=go.closest("[data-attdiv]"); if(host){ const [d,m]=host.dataset.attdiv.split("|"); S.ui.st.div=d; S.ui.st.month=m; location.hash="stats"; setTimeout(()=>jumpTo(go.dataset.jump),400); } } return; }
+    if(!jumpTo(go.dataset.jump)){ const host=go.closest("[data-attdiv]");
+      if(host&&S.ui.view==="div"&&go.dataset.jump==="hourspanel"){ const [d]=host.dataset.attdiv.split("|"); S.ui.bu.tab[d]="hours"; render(); setTimeout(()=>jumpTo("hourspanel"),100); return; }
+      if(host){ const [d,m]=host.dataset.attdiv.split("|"); S.ui.st.div=d; S.ui.st.month=m; location.hash="stats"; setTimeout(()=>jumpTo(go.dataset.jump),400); } } return; }
   const pr=t.closest("[data-act='brief-print']"); if(pr){ window.print(); return; }
 });
 
 /* ---- weekly supervisor check */
 const haveAct=(month,div)=>actDocsFor(month,div).length>0;
 function attentionPanel(month,div,fromOverview){ div=div||"education"; const M=model(); const i=+month.slice(5)-1, year=+month.slice(0,4);
-  const field=Object.entries(S.team).filter(([,t])=>isField(t)&&divOf(t)===div).map(([id])=>id);
+  const field=Object.entries(S.team).filter(([id,t])=>isField(t)&&buPersonDiv(id,month)===div).map(([id])=>id); /* the division their upload for that month was filed under */
   const haveER=erDocsFor(month,div).length>0;
   const low=haveER?field.filter(id=>!hoursExempt(id)).map(id=>[id,personHours(id,month)]).filter(([,h])=>h.perDay<HOURS_TARGET).sort((a,b)=>a[1].perDay-b[1].perDay):[];
   const A=assistCheck(month,div).filter(o=>FLAGGED.includes(o.check)); const open=A.filter(o=>["open","sentback"].includes(flagState(o))), review=A.filter(o=>flagState(o)==="explained");

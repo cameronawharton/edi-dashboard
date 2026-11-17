@@ -1,28 +1,32 @@
 rules_version = '2';
-// Prevention Services Insight, demo phase (Nov 2026).
+// Prevention Services Insight (Nov 2026).
 //
-// Read:  anyone with the link can read the app's records (Cameron's decision for the leadership demo).
-//        When county IT takes over, change `openRead()` to `workEmail()` and nothing else moves.
+// Read:  locked Nov 17 2026 (Cameron). Only the owner and the addresses on access/leaders (emails, lower case) can read.
+//        The owner keeps that list on the Data page. Today: Chief Howell, Capt. Wharton, Lts. Kronenberger and Kennedy,
+//        Sgts. Kveton, Lawhorn, Solis and Regalado.
 // Write: the owner (signed in with a verified @fmo.hctx.net address listed below) can change everything,
 //        including loading the data bundle. A supervisor or command staff member may link themselves only to the
 //        team profile whose email on file (emailLc) is their own signed-in address, and send feedback. Inspectors have no account.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function openRead() { return true; }
     function signedIn() { return request.auth != null; }
     function workEmail() {
       return signedIn() && request.auth.token.email_verified == true
         && request.auth.token.email.lower().matches('.*@fmo[.]hctx[.]net$');
     }
     function isOwner() { return workEmail() && request.auth.token.email.lower() in ['cameron.wharton@fmo.hctx.net']; }
+    function viewer() {
+      return isOwner() || (workEmail() && exists(/databases/$(database)/documents/access/leaders)
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/access/leaders).data.emails);
+    }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // Nov 10 2026: a supervisory and management tool. Only these roles link a profile or send feedback.
     function leaderRole(r) { return r in ['chief', 'captain', 'lieutenant', 'sergeant', 'manager']; }
 
     match /{col}/{id} {
-      allow read: if openRead() && col in ['orgs', 'ledgers', 'projects', 'team', 'er', 'actions', 'flags', 'stats',
-                                           'log', 'cfac', 'windows', 'config', 'inbox'];
+      allow read: if viewer() && col in ['orgs', 'ledgers', 'projects', 'team', 'er', 'actions', 'flags', 'stats',
+                                           'log', 'cfac', 'windows', 'config', 'inbox', 'access'];
       allow write: if isOwner();
     }
 

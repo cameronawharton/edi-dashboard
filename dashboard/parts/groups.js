@@ -75,7 +75,7 @@ function ovSchools(M){ const W=S.windows[M.Y], today=todayISO(); const ids=edFie
   const byOrg={}; due.forEach(f=>{ (byOrg[f.orgId]=byOrg[f.orgId]||{o:f.org,n:0}).n++; });
   const prj=Object.entries(S.projects||{}).map(([id,p])=>Object.assign({id},p)).filter(p=>!/complete|closed|done/i.test(p.phase||""));
   const am=latestMonthFor(["education"]);
-  return `${am?attentionPanel(am,"education",true):""}<div class="gcols"><div class="gmain">
+  return `<div class="gcols"><div class="gmain">
     ${behind.length?`<div class="notice bad"><b>${behind.length} district window${behind.length>1?"s are":" is"} behind schedule.</b> ${behind.map(x=>`<a href="#" data-calblk="${esc(x.id)}|${x.bi}">${esc(x.b.label)} (${esc(memberName(x.id,"first"))}, ${x.P.n-x.P.done} left)</a>`).join(" · ")}</div>`:""}
     <section class="panel"><div class="ph"><h3>This week</h3><span class="faint">${wk&&wk.br?esc(wk.br)+": open for catch-up":"District each inspector is working"}</span><a class="faint" href="#calendar" style="margin-left:auto;font-size:12.5px">Inspection calendar</a></div>
       <div class="pb" style="padding:0;overflow-x:auto"><table class="tbl"><thead><tr><th>Inspector</th><th>District this week</th><th class="r">Done</th><th>Status</th><th class="r">Left this season</th></tr></thead><tbody>${rows}</tbody></table></div></section>
@@ -98,7 +98,7 @@ function ovCounty(M){ const today=todayISO(), m=+today.slice(5,7); const I=cfacI
   const fuRecent=fu.filter(x=>x.age<=FU_OLD), fuOld=fu.length-fuRecent.length;
   const fuRows=fuRecent.slice(0,12).map(x=>`<li><button class="wkfac" type="button" data-wkwho="${esc(x.id)}"><b>${esc(x.r.occ)}</b><small>${esc(memberName(x.id))} · failed ${wkDateY(x.r.date)} · ${x.due?(x.st==="overdue"?"overdue since ":"due ")+wkDate(x.due):"no next date in ER yet"}</small></button><span class="pill ${FU_ST[x.st][1]}">${FU_ST[x.st][0]}</span></li>`).join("");
   const am=latestMonthFor(["county"]);
-  return `${am?attentionPanel(am,"county",true):""}<div class="gcols"><div class="gmain">
+  return `<div class="gcols"><div class="gmain">
     <section class="panel"><div class="ph"><h3>Re-inspections owed</h3><span class="faint">${fuRecent.length} from the last 6 months</span></div><div class="pb">${fuRecent.length?`<ul class="glist">${fuRows}</ul>`:'<p style="margin:0">No failed inspections from the last 6 months waiting on a re-inspection.</p>'}
       ${fuRecent.length>12||fuOld?`<p class="faint" style="margin:8px 0 0;font-size:12.5px">${fuRecent.length>12?`${fuRecent.length-12} more recent. `:""}${fuOld?`${fuOld} older than 6 months were never re-inspected in ER. `:""}Each person's full list is under <a href="#work">Inspectors</a>.</p>`:""}</div></section>
     <section class="panel"><div class="ph"><h3>Due in ${MONTHS_FULL[m-1]}</h3><span class="faint">${ann.length} annual · ${semi.length} semi-annual</span><a class="faint" href="#county" style="margin-left:auto;font-size:12.5px">County facilities</a></div><div class="pb">

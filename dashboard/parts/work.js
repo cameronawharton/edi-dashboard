@@ -7,9 +7,8 @@ const WK_DAY=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const wkDate=(iso,dow)=>{ if(!iso) return ""; const t=new Date(iso.slice(0,10)+"T12:00:00Z"); return `${dow?WK_DAY[t.getUTCDay()]+" ":""}${MON3[t.getUTCMonth()]} ${t.getUTCDate()}`; };
 const wkDateY=iso=>iso?`${wkDate(iso)}${iso.slice(0,4)!==todayISO().slice(0,4)?" "+iso.slice(0,4):""}`:"";
 const ageText=d=>d<60?`${d} days`:d<365?`${Math.round(d/30.4)} months`:`${(d/365).toFixed(1)} years`;
-/* first page after sign-in: captain and chief land on the Command summary; everyone else on their group's Overview (viewGroup) */
-function landRole(){ autoLink(); if(S.ui._landed||!S.me.id||!Object.keys(S.team).length) return; const me=myTeamMember(); if(!me) return;
-  S.ui._landed=true; if(location.hash) return; if(["chief","captain"].includes(me.role)){ S.ui.view="brief"; S.ui.param=null; } }
+/* everyone starts on the Prevention Services bureau view (the default route); this only links a signed-in leader to their profile */
+function landRole(){ autoLink(); }
 
 /* the district contact to schedule through: point of contact or facilities/safety lead before the superintendent */
 function leadContact(o){ const cs=(o&&o.contacts||[]).filter(c=>c&&(c.phone||c.email)); if(!cs.length) return null;

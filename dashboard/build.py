@@ -6,7 +6,7 @@ import os,shutil
 HERE=os.path.dirname(os.path.abspath(__file__)); DIST=os.path.join(os.path.dirname(HERE),'dist')
 s=open(os.path.join(HERE,'base.html')).read()
 P=os.path.join(HERE,'parts')+'/'
-css=open(P+'stats.css').read()+open(P+'people.css').read()+open(P+'detail.css').read()+open(P+'command.css').read()+open(P+'county.css').read()+open(P+'calendar.css').read()+open(P+'work.css').read()+open(P+'groups.css').read(); js=open(P+'stats.js').read()+'\n'+open(P+'detail.js').read()+'\n'+open(P+'people.js').read()+'\n'+open(P+'actions.js').read()+'\n'+open(P+'command.js').read()+'\n'+open(P+'county.js').read()+'\n'+open(P+'calendar.js').read()+'\n'+open(P+'work.js').read()+'\n'+open(P+'groups.js').read()
+css=open(P+'stats.css').read()+open(P+'people.css').read()+open(P+'detail.css').read()+open(P+'command.css').read()+open(P+'county.css').read()+open(P+'calendar.css').read()+open(P+'work.css').read()+open(P+'groups.css').read()+open(P+'bureau.css').read(); js=open(P+'stats.js').read()+'\n'+open(P+'detail.js').read()+'\n'+open(P+'people.js').read()+'\n'+open(P+'actions.js').read()+'\n'+open(P+'command.js').read()+'\n'+open(P+'county.js').read()+'\n'+open(P+'calendar.js').read()+'\n'+open(P+'work.js').read()+'\n'+open(P+'groups.js').read()+'\n'+open(P+'bureau.js').read()
 def rep(a,b):
     global s
     assert s.count(a)==1,(a[:80],s.count(a)); s=s.replace(a,b)
@@ -16,11 +16,11 @@ rep('["insights","Insights"],','["insights","Insights"],["stats","Monthly stats"
 rep('["map","Map"],','["map","Map"],["calendar","Inspection calendar"],["county","County facilities"],')
 rep('insights:vInsights,','insights:vInsights,work:vWork,feedback:vFeedback,stats:vStats,brief:vBrief,county:vCounty,calendar:vCalendar,person:vPerson,')
 rep('el.innerHTML=fn(M);','el.innerHTML=S.ui.view==="person"?vPerson(M,S.ui.param):fn(M);')
-rep('sub("inbox","inbox");','sub("inbox","inbox"); sub("er","er"); sub("stats","stats"); sub("log","log"); sub("actions","actions"); sub("flags","flags"); sub("cfac","cfac"); sub("windows","windows"); if(appOwner()) sub("feedback","feedback");')
+rep('sub("inbox","inbox");','sub("inbox","inbox"); sub("er","er"); sub("stats","stats"); sub("log","log"); sub("actions","actions"); sub("flags","flags"); sub("cfac","cfac"); sub("windows","windows"); sub("access","access"); if(appOwner()) sub("feedback","feedback");')
 rep('const fn={overview','if((S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="calendar"||S.ui.view==="work")&&!S.loaded.ledgers){ el.innerHTML=`<div class="skeleton">Loading…</div>`; return; }\n  const fn={overview')
 rep("""<span class="faint">No inspections on record.</span><span></span></div>`}</div>""","""<span class="faint">No inspections on record.</span><span></span></div>`}</div>${erActivityHTML(fid)}""")
 # routing
-rep('''if(h.startsWith("org-")){S.ui.view="org";S.ui.param=h.slice(4);}''','''if(h.startsWith("org-")){S.ui.view="org";S.ui.param=h.slice(4);} else if(h==="me"||h.startsWith("person-")){S.ui.view="person";S.ui.param=h==="me"?"me":h.slice(7); if(S.ui.pp) S.ui.pp.month=null;}''')
+rep('''if(h.startsWith("org-")){S.ui.view="org";S.ui.param=h.slice(4);}''','''if(h.startsWith("org-")){S.ui.view="org";S.ui.param=h.slice(4);} else if(h.startsWith("div-")){S.ui.view="div";S.ui.param=h.slice(4);} else if(h==="me"||h.startsWith("person-")){S.ui.view="person";S.ui.param=h==="me"?"me":h.slice(7); if(S.ui.pp) S.ui.pp.month=null;}''')
 rep('''(k==="districts"&&S.ui.view==="org")''','''(k==="districts"&&S.ui.view==="org")||(k==="team"&&S.ui.view==="person")''')
 rep('''const title = S.ui.view==="org" ? (S.orgs[S.ui.param]?.name||"District") :''','''const title = S.ui.view==="org" ? (S.orgs[S.ui.param]?.name||"District") : S.ui.view==="person" ? (S.ui.param==="me"?"My profile":"Profile") :''')
 # header chip
@@ -77,14 +77,22 @@ rep('    ${isISD?`<td>${rotBadge(f.rotation,M.L)}</td>`:""}<td>${f.state==="excl
 import json as _json
 for _a,_b in _json.load(open(os.path.join(HERE,'derotate.json'))): rep(_a,_b)
 # Inspectors page (Nov 10 2026, was My work): a supervisor's page for one person; the app is for leaders only
-rep('const VIEWS=[["overview","Overview"],','const VIEWS=[["overview","Overview"],["work","Inspectors"],')
-rep('const fn={overview:vOverview,','const fn={overview:vOverviewGroup,')
+rep('const VIEWS=[["overview","Overview"],','const VIEWS=[["bureau","Prevention Services"],["div","Division"],["overview","Group overview"],["work","Inspectors"],')
+rep('const fn={overview:vOverview,','const fn={bureau:vBureau,div:vDiv,overview:vOverviewGroup,')
 rep('["team","Team"],["data","Data & plugins"]];','["team","Team"],["data","Data & plugins"],["feedback","Feedback"]];')
 rep('if(d.id==="audit") S.audit=d.data(); });','if(d.id==="audit") S.audit=d.data(); if(d.id.indexOf("schedule-")===0) S.sched[d.id.slice(9)]=d.data(); });')
 rep('function render(){\n  const M = S.loaded.orgs','function render(){\n  landRole();\n  const M = S.loaded.orgs')
 assert s.count('${S.canWrite&&f.state!=="excluded"?`<button class="btn sm" data-act="log"')==2
 s=s.replace('${S.canWrite&&f.state!=="excluded"?`<button class="btn sm" data-act="log"','${S.canWrite&&isSupervisor()&&f.state!=="excluded"?`<button class="btn sm" data-act="log"')
 rep('S.me={id:me.id,name:me.name||""};','S.me={id:me.id,name:me.name||"",email:me.email||""};')
+# Prevention Services structure (Nov 17 2026): the bureau view is home, divisions drill down, the menu is built by navHTML (parts/bureau.js)
+rep('const h=(location.hash||"#overview").slice(1);','const h=(location.hash||"#bureau").slice(1);')
+rep('S.ui.view=VIEWS.some(v=>v[0]===h)?h:"overview";S.ui.param=null;}','S.ui.view=VIEWS.some(v=>v[0]===h&&h!=="div")?h:"bureau";S.ui.param=null;}')
+rep('$("#nav").innerHTML=VIEWS.map(','$("#nav").innerHTML=navHTML(counts); void VIEWS.map(')
+rep('''S.ui.view==="person" ? (S.ui.param==="me"?"My profile":"Profile") :''','''S.ui.view==="person" ? (S.ui.param==="me"?"My profile":"Profile") : S.ui.view==="div" ? ((buDiv(String(S.ui.param).split(".")[0])||{}).label||"Division") :''')
+rep('(S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="person")?"none"','(S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="person"||S.ui.view==="bureau"||S.ui.view==="div")?"none"')
+rep('const tabs=[["audit","Workbook audit"],','const tabs=[["access","Access"],["audit","Workbook audit"],')
+rep('  if(tab==="import") body=importView(M);','  if(tab==="access") body=accessView();\n  if(tab==="import") body=importView(M);')
 # app name: Education Division Insight -> CO/ED Division Insight (Nov 4 2026) -> Prevention Services Insight (Nov 9 2026, bureau-wide)
 assert s.count("Education Division Insight")==4, s.count("Education Division Insight")
 s=s.replace("Education Division Insight","Prevention Services Insight")

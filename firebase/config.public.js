@@ -11,7 +11,7 @@ window.EDI_CONFIG = {
     messagingSenderId: "1095240954181",
     appId: "1:1095240954181:web:c0ca8a625d5033892c0e2c",
   },
-  openRead: true,                                  // demo: anyone with the link can read; signing in only unlocks edits
+  openRead: false,                                 // locked Nov 17 2026: only people on access/leaders (firestore.rules) can open it
   owners: ["Cameron.Wharton@fmo.hctx.net"],       // may load the data bundle and edit everything
   allowedEmailDomains: ["fmo.hctx.net"],
   microsoftTenant: "",

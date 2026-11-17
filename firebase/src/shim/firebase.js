@@ -68,7 +68,16 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
       accountPill(u);
       return;
     }
-    if (u) resolveReady(platform); else showGate();
+    // Locked (Nov 17 2026): only people on access/leaders can read. Probe one read before the app boots,
+    // so someone signed in but not on the list gets a plain message instead of an empty page.
+    if (!u) { showGate(); return; }
+    getDoc(doc(db, "config", "settings")).then(() => {
+      if (!firstAuth) { history.replaceState(null, "", location.pathname + location.hash); location.reload(); return; }
+      firstAuth = false; resolveReady(platform); accountPill(u);
+    }).catch((e) => {
+      if (e && e.code === "permission-denied") { showGate(u.email + " is not on the access list for this app. Ask Capt. Wharton to add you."); signOut(auth); }
+      else { firstAuth = false; resolveReady(platform); accountPill(u); }
+    });
   });
 
   // Small account control for demo mode: sign in to edit, sign out, and (owner) load the data bundle.
@@ -131,7 +140,7 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
         <form class="card" novalidate>
           <img src="icons/badge.png" alt="">
           <h1>${CFG.appName || "Division Insight"}</h1>
-          <p>HCFMO Prevention Bureau. Sign in with your work email and we will send you a one-time link. Signing in is only needed to make changes.</p>
+          <p>HCFMO Prevention Bureau. ${CFG.openRead ? "Sign in with your work email and we will send you a one-time link. Signing in is only needed to make changes." : "For supervisors and command staff. Sign in with your work email and we will send you a one-time link."}</p>
           <input type="email" name="email" autocomplete="email" placeholder="First.Last@fmo.hctx.net" required>
           <button type="submit">Email me a sign-in link</button>
           ${CFG.microsoftTenant ? '<button type="button" class="alt" data-ms>Sign in with Microsoft</button>' : ""}

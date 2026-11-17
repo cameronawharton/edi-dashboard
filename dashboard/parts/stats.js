@@ -345,7 +345,7 @@ function personHours(id,month){
   const total=erMin/60+actH; return {er:er.length,erH:erMin/60,actH,actSrc:AH.any?"codes":acts.some(e=>e.h)?"log":null,actNoH:AH.noH,actMiss:AH.missByCode||{},total,days,daysSet:set!=null,perDay:days?total/days:0}; }
 const DAYS_DEFAULT=20;
 function hoursPanel(month,div){ div=div||"education";
-  const i=+month.slice(5)-1, year=+month.slice(0,4); const people=Object.entries(S.team).filter(([k,t])=>isField(t)&&divOf(t)===div).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const i=+month.slice(5)-1, year=+month.slice(0,4); const people=Object.entries(S.team).filter(([k,t])=>isField(t)&&buPersonDiv(k,month)===div).sort((a,b)=>a[1].name.localeCompare(b[1].name));
   if(!people.length) return "";
   const canSet=S.canWrite&&myTeamMember()&&["captain","lieutenant","sergeant"].includes(myTeamMember().role);
   const rows=people.map(([id])=>{ const h=personHours(id,month); const ex=hoursExempt(id); const c=ex?"var(--ink3)":h.perDay>=HOURS_TARGET?"var(--ok)":h.perDay>=HOURS_TARGET*.8?"var(--due)":"var(--bad)";

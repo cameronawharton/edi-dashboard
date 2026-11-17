@@ -26,6 +26,7 @@ dashboard/parts/           modules spliced in at build time (CSS and JS, concate
   county.js/.css           County facilities page (#county): FSS owners, inspection months, county map with Downtown zoom, unassigned buildings
   calendar.js/.css         Inspection calendar page (#calendar) and profile panel: one block of the school year per district per inspector
   command.js/.css          supervisor "Needs attention" panel, flag explain/accept/send back, Command summary page + print
+  bureau.js/.css           Prevention Services bureau view (#bureau, home) and division views (#div-<k>[.tab]), the menu (navHTML), access list editor (Data > Access)
   work.js/.css             Inspectors page (#work): a supervisor's page for one person, Send list email, follow-up rules (fuIndex)
 dashboard/build.py         splices parts into base.html via exact-match rep() hooks, injects assets/geo_map.json -> dist/tracker.html
 dashboard/harness.py       dist/test.html (data/seed) or dist/live.html (data/live) with a fake database for Playwright
@@ -57,8 +58,8 @@ Screenshot what you changed before publishing. Check a printed page with `page.p
 - Live at https://cameronawharton.github.io/edi-dashboard/ . The repo is PUBLIC (Cameron's choice): never commit records, photos or keys.
 - `.github/workflows/pages.yml` runs on every push to main: `dashboard/build.py` -> `firebase/scripts/build.mjs` (wraps dist/tracker.html with PWA tags, the Firebase shim, logos, streets, sw.js) -> publishes `firebase/public`.
 - Firebase project `hcfmo-insight`, owned by cameronawharton@gmail.com (Spark, free). Firestore nam5. Email-link sign-in; authorized domain cameronawharton.github.io.
-- `firebase/config.public.js`: web config (public by design), `openRead: true` (anyone with the link reads; Cameron decided names and records may be open for the leadership demo), owners = Cameron.Wharton@fmo.hctx.net.
-- `firebase/firestore.rules`: open read on app collections, writes only by the owner's verified county address; leaders (chief, captain, lieutenant, sergeant, manager) may link their own team profile and send feedback. Rules are published by pasting into the console (no CLI access from the sandbox; Firebase APIs are blocked here).
+- `firebase/config.public.js`: web config (public by design), `openRead: false` since Nov 17 2026 (locked: sign-in required, and rules allow reads only for the owner and addresses in Firestore `access/leaders`.emails, kept on Data > Access), owners = Cameron.Wharton@fmo.hctx.net.
+- `firebase/firestore.rules`: read on app collections for viewer() (owner or access/leaders), writes only by the owner's verified county address; leaders (chief, captain, lieutenant, sergeant, manager) may link their own team profile and send feedback. Rules are published by pasting into the console (no CLI access from the sandbox; Firebase APIs are blocked here).
 - Data: `ArtifactData list ... out_dir data/fresh` then `python3 tools/app/bundle.py` -> data/bundle.json (drops photos and Claude userIds). The owner loads it in the app: "Sign in to edit", then "Load data".
 - The Claude artifact keeps running on its own database until Cameron moves the team over; the two do not sync.
 - Renamed Prevention Services Insight (Nov 9 2026). Roster from the bureau org chart: tools/app/org_2026_11.py -> data/team-bundle.json (merge mode), 34 people under Asst. Chief Howell (command, Education, FSS/County, General Inspections East/West, Administrative Services) plus Madison Davis (S.E.R.G./F.S.C.). team.tester is no longer read (Nov 10 refocus). New roles chief, manager, liaison, admin; new divisions general, serg, admin, command (command = leadership row, not a tab). team.emailLc (first.last@fmo.hctx.net, guessed by pattern) links a signed-in leader to their profile; rules allow linking only to the profile with your own address, and only for leader roles.
@@ -68,6 +69,15 @@ Screenshot what you changed before publishing. Check a printed page with `page.p
 - Today = a calendar export (.ics) a supervisor uploads per group, stored in config/schedule-<group> (events from 7 days back to 60 ahead; weekly repeats expanded). Only the owner can write it under the current rules.
 - Feedback page (#feedback, leaders only; rules check the sender's linked team profile role): suggestion / bug / data correction to Firestore `feedback`; the owner sees all, sets status, and "Export for Claude" saves insight-feedback-<date>.json to his Downloads folder, which Claude reads over the device bridge.
 - Test: `SEED_DIR=fresh node firebase/tests/app-smoke.mjs` (fake Firestore, every view, desktop and phone).
+
+## Prevention Services structure (Nov 17 2026, Cameron)
+
+- The app is a supervisory tool for Cameron, Chief Howell, Lts. Kronenberger (General Occupancies) and Kennedy (CO/ED), and Sgts. Kveton, Lawhorn (General), Solis (County), Regalado (Education). All see all; uploads stay with their own division (cosmetic until per-person write rules). Viewing is locked to that list.
+- Home is the bureau view (#bureau): totals, one card per division (General Occupancies, Education, County Facilities, Administrative, Alternative Methods and Design Requests as a later placeholder), 12-month inspections by division. Default month = latest finished month with uploads.
+- Division view (#div-general, #div-education, #div-county; `.tab` deep links): Summary, Inspections (dates, start times, types, by inspector), Findings (pass/fail, follow-ups owed, most cited code sections from report PDFs), Action codes and hours, Calendar, plus Schools (Education: old school pages linked) and Buildings (County). Admin and AMR are placeholders.
+- A person's month counts under the division stamped on their ER/action-code upload for that month (buPersonDiv), so work before a transfer stays with the old division. hoursPanel and attentionPanel use the same rule.
+- Division hues: --dv-general #2a78d6, --dv-education #eb6834, --dv-county #1baf7a (dark #3987e5/#d95926/#199e70), validated all-pairs with the dataviz validator; every chart has a table view.
+- Build order Cameron approved: 1 bureau and division views (done), 2 Uploads page with action codes importing in the app, 3 findings from report PDFs uploaded in the app, 4 Outlook calendar sets days worked, 5 Administrative monthly form.
 
 ## Data (artifact database collections)
 
