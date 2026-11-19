@@ -45,13 +45,20 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
     return !doms.length || doms.some((d) => String(email || "").toLowerCase().endsWith("@" + d.toLowerCase()));
   };
 
-  // Finish an email-link sign-in if this page load came from the link.
-  if (isSignInWithEmailLink(auth, location.href)) {
-    let email = localStorage.getItem("edi-signin-email");
-    if (!email) email = window.prompt("Confirm the email address you used to sign in");
-    signInWithEmailLink(auth, email, location.href)
-      .then(() => { localStorage.removeItem("edi-signin-email"); history.replaceState(null, "", location.pathname + location.hash); })
-      .catch((e) => showGate("That sign-in link did not work (" + (e.code || "error") + "). Request a new one."));
+  // Finish an email-link sign-in if this page load came from the link. When the link opens in a different browser than the one
+  // that asked for it, that browser does not know the address: the gate asks for it on the page (no popup) and finishes the sign-in.
+  let pendingLink = isSignInWithEmailLink(auth, location.href) ? location.href : null;
+  const linkError = (e) => {
+    const c = (e && e.code) || "error";
+    return c === "auth/invalid-email" ? "That address does not match the one the link was sent to. Type it exactly as you entered it." :
+      c === "auth/invalid-action-code" || c === "auth/expired-action-code" ? "That link was already used or has expired. Request a new one below." :
+      "That sign-in link did not work (" + c + "). Request a new one below.";
+  };
+  const finishLink = (email) => signInWithEmailLink(auth, email, pendingLink)
+    .then(() => { pendingLink = null; localStorage.removeItem("edi-signin-email"); history.replaceState(null, "", location.pathname + location.hash); });
+  if (pendingLink) {
+    const stored = localStorage.getItem("edi-signin-email");
+    if (stored) finishLink(stored).catch((e) => { pendingLink = null; showGate(linkError(e)); });
   }
 
   let gate = null;
@@ -142,7 +149,7 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
           <h1>${CFG.appName || "Division Insight"}</h1>
           <p>HCFMO Prevention Bureau. ${CFG.openRead ? "Sign in with your work email and we will send you a one-time link. Signing in is only needed to make changes." : "For supervisors and command staff. Sign in with your work email and we will send you a one-time link."}</p>
           <input type="email" name="email" autocomplete="email" placeholder="First.Last@fmo.hctx.net" required>
-          <button type="submit">Email me a sign-in link</button>
+          <button type="submit">${pendingLink ? "Finish signing in" : "Email me a sign-in link"}</button>
           ${CFG.microsoftTenant ? '<button type="button" class="alt" data-ms>Sign in with Microsoft</button>' : ""}
           <div class="msg" role="status"></div>
           ${closable ? '<button type="button" class="alt" data-close>Not now</button>' : ""}
@@ -153,7 +160,8 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
         e.preventDefault();
         const email = form.email.value.trim();
         const out = gate.querySelector(".msg");
-        if (!allowed(email)) { out.className = "msg"; out.textContent = "Use your work email address."; return; }
+        if (!allowed(email)) { out.className = "msg"; out.textContent = "Use your county email address, ending in @fmo.hctx.net."; return; }
+        if (pendingLink) { out.className = "msg ok"; out.textContent = "Signing in..."; try { await finishLink(email); } catch (err) { out.className = "msg"; out.textContent = linkError(err); if (err && err.code !== "auth/invalid-email") { pendingLink = null; form.querySelector("button[type=submit]").textContent = "Email me a sign-in link"; } } return; }
         try {
           await sendSignInLinkToEmail(auth, email, { url: location.origin + location.pathname, handleCodeInApp: true });
           localStorage.setItem("edi-signin-email", email);
@@ -168,6 +176,7 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
       });
     }
     if (msg) gate.querySelector(".msg").textContent = msg;
+    else if (pendingLink) { const m = gate.querySelector(".msg"); m.className = "msg ok"; m.textContent = "This link opened in a different browser. Type the email you asked for it with to finish signing in."; }
   }
 }
 
