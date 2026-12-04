@@ -136,10 +136,10 @@ function erPlan(P){ const M=model();
 
 let ERI=null; // import session {files:[parsed], busy}
 function loadSheetJS(){ if(window.XLSX) return Promise.resolve(window.XLSX); return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=ER_LIB; s.onload=()=>res(window.XLSX); s.onerror=()=>rej(new Error("lib")); document.head.appendChild(s); }); }
-async function readERFile(file){
+async function readERFile(file,onPage){
   const name=file.name; const low=name.toLowerCase();
   if(/\.(csv|txt)$/.test(low)) return parseERGrid(parseCSV(await file.text()),name);
-  if(/\.pdf$/.test(low)||file.type==="application/pdf") return readERPdf(file);
+  if(/\.pdf$/.test(low)||file.type==="application/pdf") return readERPdf(file,onPage);
   const XL=await loadSheetJS(); const wb=XL.read(new Uint8Array(await file.arrayBuffer()),{type:"array"});
   const ws=wb.Sheets[wb.SheetNames[0]]; const grid=XL.utils.sheet_to_json(ws,{header:1,raw:false,defval:""});
   return parseERGrid(grid,name); }
@@ -151,7 +151,7 @@ function openERImport(){ ERI={files:[],busy:false}; renderERI(); }
 function renderERI(){
   const files=ERI.files; let body;
   if(!files.length) body=`<div class="erdrop"><p style="margin:0">Choose the <b>Completed Inspections for Inspectors per Inspection Type</b> reports exported from Emergency Reporting, one per inspector. Select several at once. Excel (.xls) or PDF both work as saved.</p>
-    <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv,.pdf"><p class="faint" style="margin:0;font-size:12px">Nothing saves until you review and press Save. Importing a month again for the same inspector replaces that month, so a corrected export never double counts.</p>${ERI.busy?`<p class="muted" style="margin:0">Reading files…</p>`:""}${ERI.err?`<div class="notice">${esc(ERI.err)}</div>`:""}</div>`;
+    <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv,.pdf"><p class="faint" style="margin:0;font-size:12px">Nothing saves until you review and press Save. Importing a month again for the same inspector replaces that month, so a corrected export never double counts.</p></div>`;
   else { const M=model(); const groups=files.flatMap(erGroups);
     const rotRows=files.flatMap(P=>P.rows.filter(x=>x.rotation));
     const known=new Set(M.visits.filter(v=>!v.voided&&v.coi).map(v=>v.coi)), keyed=new Set(M.visits.filter(v=>!v.voided).map(v=>v.facility+"|"+v.date));
@@ -168,12 +168,18 @@ function renderERI(){
       <div class="faint" style="font-size:12.5px">${files.reduce((s,P)=>s+P.rows.filter(x=>x.fac&&!x.rotation).length,0)} other inspections matched a school and will show in its activity.</div>
       <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv,.pdf" aria-label="Add more files">`; }
   const n=files.reduce((s,P)=>s+P.rows.length,0), v=files.reduce((s,P)=>s+P.rows.filter(x=>x.include).length,0);
-  openModal(`<div class="mh"><h2>Import from Emergency Reporting</h2><button class="btn sm ghost" data-close="1" type="button" aria-label="Close">✕</button></div><div class="mb">${body}</div>
-    <div class="mf"><button class="btn" data-close="1" type="button">Cancel</button>${files.length&&S.canWrite&&files.some(P=>!teamIdFor(erPersonName(P.inspectorRaw)))?`<span class="faint" style="font-size:12.5px;align-self:center">Remove the files marked Not on the team list (or add the person on the Team page) to save.</span>`:""}${files.length&&S.canWrite&&!files.some(P=>!teamIdFor(erPersonName(P.inspectorRaw)))?`<button class="btn primary" data-act="er-save" type="button">Save ${n} inspections${v?` + ${v} school visit${v>1?"s":""}`:""}</button>`:""}</div>`,true);
+  openModal(`<div class="mh"><h2>Import from Emergency Reporting</h2><button class="btn sm ghost" data-close="1" type="button" aria-label="Close">✕</button></div><div class="mb">${erStatusHTML()}${body}</div>
+    <div class="mf"><button class="btn" data-close="1" type="button">Cancel</button>${files.length&&S.canWrite&&files.some(P=>!teamIdFor(erPersonName(P.inspectorRaw)))?`<span class="faint" style="font-size:12.5px;align-self:center">Remove the files marked Not on the team list (or add the person on the Team page) to save.</span>`:""}${files.length&&S.canWrite&&!ERI.busy&&!files.some(P=>!teamIdFor(erPersonName(P.inspectorRaw)))?`<button class="btn primary" data-act="er-save" type="button">Save ${n} inspections${v?` + ${v} school visit${v>1?"s":""}`:""}</button>`:""}</div>`,true);
 }
-async function erAddFiles(list){ ERI.busy=true; ERI.err=null; renderERI();
-  for(const f of list){ try{ const P=await readERFile(f); erPlan(P); ERI.files.push(P); }catch(e){ ERI.err=e&&e.message==="lib"?(/\.pdf$/i.test(f.name)?"The PDF reader could not load. Check the connection and try again.":"The spreadsheet reader could not load. Save the report as CSV from Excel and choose that instead."):e&&e.message==="notER"?`${f.name} is not a Completed Inspections for Inspectors per Inspection Type report. Action code reports are loaded separately.`:`${f.name} could not be read.`; } }
-  ERI.busy=false; renderERI(); }
+/* reading status and every file that could not be read (Dec 4 2026: a long batch showed nothing while reading, and only the last error) */
+function erStatusHTML(){ return `${ERI.busy?`<div class="notice" id="erprog" role="status">${esc(ERI.prog||"Reading files…")}</div>`:""}${(ERI.errs||[]).length?`<div class="notice"><b>Not imported:</b><ul style="margin:4px 0 0 18px;padding:0">${ERI.errs.map(e=>`<li>${esc(e)}</li>`).join("")}</ul></div>`:""}`; }
+function erProg(t){ ERI.prog=t; const el=document.getElementById("erprog"); if(el) el.textContent=t; }
+function erErrText(e,f){ return e&&e.message==="lib"?(/\.pdf$/i.test(f.name)?`${f.name}: the PDF reader could not load. Check the connection and try again.`:`${f.name}: the spreadsheet reader could not load. Save the report as CSV from Excel and choose that instead.`)
+  :e&&e.message==="notER"?`${f.name}: not a Completed Inspections for Inspectors per Inspection Type report. Action code reports go to Claude.`:`${f.name}: could not be read${e&&e.message?" ("+e.message+")":""}.`; }
+async function erAddFiles(list){ list=[...list]; ERI.busy=true; ERI.errs=ERI.errs||[]; ERI.err=null; ERI.prog=`Reading ${list.length} file${list.length>1?"s":""}…`; renderERI();
+  for(let i=0;i<list.length;i++){ const f=list[i], lead=`Reading file ${i+1} of ${list.length}: ${f.name}`; erProg(lead);
+    try{ const P=await readERFile(f,(pg,of)=>erProg(`${lead}, page ${pg} of ${of}`)); erPlan(P); ERI.files.push(P); }catch(e){ console.warn("ER import",f.name,e); ERI.errs.push(erErrText(e,f)); } }
+  ERI.busy=false; ERI.prog=""; renderERI(); }
 async function erSave(){
   const groups=ERI.files.flatMap(erGroups); const now=new Date().toISOString(); const vlist=[];
   const keep=x=>({k:x.k,id:x.id,occ:x.occ,addr:x.addr,city:x.city,date:x.date,tin:x.tin,tout:x.tout,mins:x.mins,add:x.add,type:x.type,row:x.row,coi:x.coi||"",res:x.res,fac:x.fac||null,org:x.org||null,rot:x.rotation&&x.include?true:false,...(x.src?{src:x.src,rt:x.rt||"",fl:x.fl||[],nx:x.nx||null,po:x.inExport===false}:{})});

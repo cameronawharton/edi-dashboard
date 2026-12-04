@@ -32,9 +32,9 @@ function erPdfRects(ol,O){ const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*
 function erPdfLines(items){ const ls=[]; items.slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(it=>{ const l=ls.find(l=>Math.abs(l.y-it.y)<2.5); if(l) l.items.push(it); else ls.push({y:it.y,items:[it]}); });
   return ls.map(l=>{ let s="", end=null; l.items.sort((a,b)=>a.x-b.x).forEach(it=>{ s+=(end!=null&&it.x-end>1.2?" ":"")+it.s; end=it.x+it.w; }); return s.replace(/\s+/g," ").trim(); }).filter(Boolean); }
 
-async function erPdfGrid(pdf,O){
+async function erPdfGrid(pdf,O,onPage){
   const grid=[], events=[], typeDeclared={}; let cols=null, notesX=null, pages=pdf.numPages;
-  for(let pn=1;pn<=pages;pn++){ const pg=await pdf.getPage(pn); const tc=await pg.getTextContent(); const rects=erPdfRects(await pg.getOperatorList(),O);
+  for(let pn=1;pn<=pages;pn++){ if(onPage&&(pn===1||pn%10===0||pn===pages)) onPage(pn,pages); const pg=await pdf.getPage(pn); const tc=await pg.getTextContent(); const rects=erPdfRects(await pg.getOperatorList(),O);
     const items=tc.items.filter(it=>it.str&&it.str.trim()&&!ER_PDF_CHROME.test(it.str.trim())).map(it=>({x:it.transform[4],y:it.transform[5],w:it.width||0,s:it.str}));
     const head=items.find(it=>/^NOTES$/.test(it.s.trim()));
     const cells=rects.filter(r=>r.x1-r.x0<400&&r.x1-r.x0>8);
@@ -69,8 +69,8 @@ async function erPdfGrid(pdf,O){
     grid.push([id,occ,addr,L(3).join(" "),L(4).join(" "),L(5).join(" "),L(6).join(" "),L(7).join(" ")]); });
   return {grid,typeDeclared}; }
 
-async function readERPdf(file){ const L=await loadPdfJS(); const pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
-  const {grid,typeDeclared,error}=await erPdfGrid(pdf,L.OPS);
+async function readERPdf(file,onPage){ const L=await loadPdfJS(); const pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const {grid,typeDeclared,error}=await erPdfGrid(pdf,L.OPS,onPage);
   if(error||!grid.some(r=>/^Inspector:/i.test(r[0]||""))) throw new Error("notER");
   const P=parseERGrid(grid,file.name); erPdfChecks(P,typeDeclared); return P; }
 
