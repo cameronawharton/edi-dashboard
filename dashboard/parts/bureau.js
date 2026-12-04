@@ -261,3 +261,21 @@ document.addEventListener("click",async e=>{ const t=e.target;
   const d=t.closest("[data-inspdel]"); if(d){ try{ await S.db.doc("inspectorAccess/"+d.dataset.inspdel).delete(); flash("Removed."); }catch(err){ flash(`That change did not save (${err.code||"error"}).`); } } });
 document.addEventListener("submit",e=>{ if(e.target.id!=="accadd") return; e.preventDefault(); const v=e.target.e.value.trim(); if(!/@fmo\.hctx\.net$/i.test(v)){ flash("Use a county address ending in @fmo.hctx.net."); return; }
   accessSave(((S.access.leaders||{}).emails||[]).concat(v)); });
+
+/* ---- app version (Dec 4 2026): the build stamps <meta name="edi-version"> (UTC yyyymmddhhmm). The sidebar shows it in local time,
+   and the page checks every few minutes for a newer deploy and offers a reload. */
+function appVersion(){ const m=document.querySelector('meta[name="edi-version"]'); return m?m.content:""; }
+function appVersionDate(v){ if(!/^\d{12}$/.test(v||"")) return null; return new Date(Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8),+v.slice(8,10),+v.slice(10,12))); }
+function appVersionLabel(v){ const d=appVersionDate(v); return d?d.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""; }
+function appVersionHTML(){ const v=appVersion(); return v?`<span class="appver" title="Build ${esc(v)}">Version ${esc(appVersionLabel(v))}${window.__newVer?` · <a href="#" data-act="app-reload">update ready</a>`:""}</span>`:""; }
+async function appCheckUpdate(){ const v=appVersion(); if(!v||!navigator.onLine) return;
+  try{ const t=await (await fetch(location.pathname+"?vcheck="+Date.now(),{cache:"no-store"})).text(); const live=(t.match(/name="edi-version" content="(\d{12})"/)||[])[1];
+    if(live&&live>v&&window.__newVer!==live){ window.__newVer=live; appShowUpdate(live); } }catch(e){} }
+function appShowUpdate(live){ let b=document.getElementById("appupd"); if(!b){ b=document.createElement("button"); b.id="appupd"; b.type="button"; b.className="appupd"; document.body.appendChild(b);
+    b.addEventListener("click",appReload); }
+  b.textContent=`New version ready (${appVersionLabel(live)}). Tap to load it.`; }
+async function appReload(){ try{ if(navigator.serviceWorker){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.update().catch(()=>{}))); }
+    if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+  location.replace(location.pathname+"?v="+Date.now()+location.hash); }
+document.addEventListener("click",e=>{ const a=e.target.closest&&e.target.closest('[data-act="app-reload"]'); if(a){ e.preventDefault(); appReload(); } });
+if(appVersion()){ setTimeout(appCheckUpdate,4000); setInterval(appCheckUpdate,5*60*1000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) appCheckUpdate(); }); }

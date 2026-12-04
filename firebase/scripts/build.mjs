@@ -43,14 +43,14 @@ writeFileSync(r("public/index.html"), head + app + "\n</body></html>\n");
 
 for (const d of ["logos", "streets"]) if (existsSync(dist + d)) cpSync(dist + d, r("public/" + d), { recursive: true });
 
-writeFileSync(r("public/sw.js"), `// Offline shell. Network first so every deploy shows up right away; the last copy is used when there is no signal.
+writeFileSync(r("public/sw.js"), `// Offline shell. Network first, revalidated with the server every time (no-cache) so a deploy shows on the next refresh; the last copy is used when there is no signal.
 const VERSION = "${version}";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((res) => { const c = res.clone(); caches.open(VERSION).then((ca) => ca.put(e.request, c)); return res; })
+  e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then((res) => { const c = res.clone(); caches.open(VERSION).then((ca) => ca.put(e.request, c)); return res; })
     .catch(() => caches.match(e.request).then((m) => m || caches.match("./index.html"))));
 });
 `);
