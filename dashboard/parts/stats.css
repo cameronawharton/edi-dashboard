@@ -64,3 +64,10 @@ table.sboard td.src-act{color:var(--act);font-weight:600}
 .rptgrid>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fails{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:13px}
 .fails .faint{font-size:12.5px;margin-top:2px}
+
+/* row highlight (Dec 4 2026): hover follows the pointer, a tapped row stays lit. The inset shadow tints over any cell color,
+   the sticky first column included */
+table.t tbody tr:hover>td{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--accent) 7%,transparent)}
+table.sboard tbody tr{cursor:pointer}
+table.sboard tbody tr.pin>td{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--accent) 16%,transparent)}
+table.sboard tbody tr.pin>td:first-child{box-shadow:inset 3px 0 0 var(--accent),inset 0 0 0 999px color-mix(in srgb,var(--accent) 16%,transparent)}

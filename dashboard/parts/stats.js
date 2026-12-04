@@ -280,7 +280,7 @@ function vStats(M){
   const ytd=b=>b.measure?"":sumTo(G.v[b.k],i)??"";
   const boardT=`<section class="panel"><div class="ph"><h3>${DIVISIONS.find(d=>d[0]===div)[1]} board · ${year}</h3><span class="legend-line"><span><i class="dot" style="background:var(--accent)"></i>Emergency Reporting</span><span><i class="dot" style="background:var(--act)"></i>Action codes</span><span><i class="dot" style="background:var(--un)"></i>Team log</span><span><i class="dot" style="background:var(--ok)"></i>Monthly entry</span><span><i class="dot" style="background:var(--ink3)"></i>Board as entered</span></span><span class="sp"></span>${S.canWrite?`<button class="btn sm" data-act="st-manual" type="button">Enter ${MON3[i]} actions</button>`:""}<button class="btn sm" data-act="st-export" type="button">Board (.csv)</button></div>
     <div class="tablewrap boardwrap"><table class="t sboard"><thead><tr><th>Line</th>${MON3.map((m,j)=>`<th class="r ${qMonth(j)}">${m}</th>`).join("")}<th class="r">YTD</th><th class="r">Projected</th></tr></thead><tbody>
-    ${BOARD.map(b=>`<tr class="lv${b.lvl} ${b.sum?"tot":""} ${b.measure?"meas":""}"><td>${esc(b.label)}</td>${MON3.map((_,j)=>cell(b,j)).join("")}<td class="r mono"><b>${ytd(b)}</b></td><td class="r mono">${b.measure?"":projected(sumTo(G.v[b.k],i),month)??""}</td></tr>`).join("")}
+    ${BOARD.map(b=>`<tr data-bline="${b.k}" class="lv${b.lvl} ${b.sum?"tot":""} ${b.measure?"meas":""} ${st.pin===b.k?"pin":""}"><td>${esc(b.label)}</td>${MON3.map((_,j)=>cell(b,j)).join("")}<td class="r mono"><b>${ytd(b)}</b></td><td class="r mono">${b.measure?"":projected(sumTo(G.v[b.k],i),month)??""}</td></tr>`).join("")}
     </tbody></table></div>${(D.boardIssues||[]).length?`<div class="pb"><span class="eyebrow">Problems found in the workbook</span><ul class="issues">${D.boardIssues.map(x=>`<li><span class="mono">${esc(x.cell)}</span> ${esc(x.note)}</li>`).join("")}</ul></div>`:""}</section>`;
   /* trend */
   const upto=MON3.slice(0,Math.max(i+1,1));
@@ -321,6 +321,9 @@ function erActivityHTML(fid){ const rows=Object.values(S.er).flatMap(d=>d.rows.m
   if(!rows.length) return ""; return `<div><span class="eyebrow">Emergency Reporting activity</span></div><div class="hist">${rows.map(r=>`<div class="h"><span class="mono">${fmtDate(r.date)}</span><span>${esc(r.type)} ${erPill(r.res)}${r.coi?` <span class="mono">COI ${esc(r.coi)}</span>`:""} ${reportBadge(r)}${r.rt?`<br><span>${esc(r.rt)}${r.nx?` · next ${esc(r.nx.t||"inspection")} ${fmtDate(r.nx.d)}`:""}</span>`:""}<br><span class="faint">${esc(r.inspName)} · ${esc(r.occ)} · <span class="mono">${esc(r.id)}</span>${r.rot?" · counted as a rotation visit":""}</span></span><span></span></div>`).join("")}</div>`; }
 
 document.addEventListener("click", async e=>{ const t=e.target;
+  /* Dec 4 2026: tap a board row to keep it highlighted while reading across the months; tap again to clear */
+  const bl=t.closest&&t.closest("tr[data-bline]"); if(bl&&!t.closest("button,a,input,select")){ const k=bl.dataset.bline; S.ui.st.pin=S.ui.st.pin===k?null:k;
+    bl.closest("tbody").querySelectorAll("tr.pin").forEach(r=>r.classList.remove("pin")); if(S.ui.st.pin) bl.classList.add("pin"); return; }
   const dv=t.closest("[data-stdiv]"); if(dv){ S.ui.st.div=dv.dataset.stdiv; render(); return; }
   const a=t.closest("[data-act]"); if(!a) return;
   switch(a.dataset.act){
