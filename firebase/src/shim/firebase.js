@@ -2,13 +2,16 @@
  * Firebase entry point, bundled by scripts/build.mjs into public/shim.js (a classic script loaded in <head>,
  * before the app's own inline script, so window.claude exists when the app boots).
  *
- * Sign-in: email link (passwordless) to a work address. Optionally Microsoft (Entra ID) when
+ * Sign-in: email and password for a work address (Dec 4 2026: the free plan sends only 5 sign-in link emails a day for the
+ * whole project, so links were dropped). First time: set a password, then click one verification email. Links already sent
+ * still finish. Optionally Microsoft (Entra ID) when
  * EDI_CONFIG.microsoftTenant is set and the provider is enabled in the Firebase console.
  */
 import { initializeApp } from "firebase/app";
 import {
   getAuth, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
   signOut, connectAuthEmulator, OAuthProvider, signInWithPopup, browserLocalPersistence, setPersistence,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail,
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
@@ -66,6 +69,8 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
   let firstAuth = true;
   onAuthStateChanged(auth, async (u) => {
     if (u && !allowed(u.email)) { showGate("Sign in with your work email address."); signOut(auth); return; }
+    // A password account must verify its address once before the database will open (rules check email_verified).
+    if (u && !u.emailVerified && !CFG.openRead) { showVerify(u); return; }
     if (u) { if (gate) { gate.remove(); gate = null; } }
     if (CFG.openRead) {
       // Demo mode: anyone with the link can read. Signing in only unlocks editing (firestore.rules decide).
@@ -161,36 +166,92 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
         <form class="card" novalidate>
           <img src="icons/badge.png" alt="">
           <h1>${CFG.appName || "Division Insight"}</h1>
-          <p>HCFMO Prevention Bureau. ${CFG.openRead ? "Sign in with your work email and we will send you a one-time link. Signing in is only needed to make changes." : "For supervisors and command staff. Sign in with your work email and we will send you a one-time link."}</p>
-          <input type="email" name="email" autocomplete="email" placeholder="First.Last@fmo.hctx.net" required>
-          <button type="submit">${pendingLink ? "Finish signing in" : "Email me a sign-in link"}</button>
-          ${CFG.microsoftTenant ? '<button type="button" class="alt" data-ms>Sign in with Microsoft</button>' : ""}
+          <p data-intro>HCFMO Prevention Bureau. For supervisors and command staff. Sign in with your county email and your password.</p>
+          <input type="email" name="email" autocomplete="username" placeholder="First.Last@fmo.hctx.net" required>
+          <input type="password" name="pw" autocomplete="current-password" placeholder="Password" ${pendingLink ? "hidden" : ""}>
+          <button type="submit" data-main>${pendingLink ? "Finish signing in" : "Sign in"}</button>
           <div class="msg" role="status"></div>
+          <button type="button" class="alt" data-mode>${pendingLink ? "Sign in with a password instead" : "First time, or forgot your password?"}</button>
+          ${CFG.microsoftTenant ? '<button type="button" class="alt" data-ms>Sign in with Microsoft</button>' : ""}
           ${closable ? '<button type="button" class="alt" data-close>Not now</button>' : ""}
         </form>`;
       if (document.body) document.body.appendChild(gate); else document.addEventListener("DOMContentLoaded", () => document.body.appendChild(gate));
-      const form = gate.querySelector("form");
+      const form = gate.querySelector("form"), out = gate.querySelector(".msg"), main = gate.querySelector("[data-main]"), intro = gate.querySelector("[data-intro]");
+      let mode = pendingLink ? "link" : "signin";
+      const say = (t, ok) => { out.className = ok ? "msg ok" : "msg"; out.textContent = t; };
+      const setMode = (m) => {
+        mode = m; say("");
+        form.pw.hidden = false;
+        form.pw.autocomplete = m === "setup" ? "new-password" : "current-password";
+        form.pw.placeholder = m === "setup" ? "Choose a password (8 or more characters)" : "Password";
+        main.textContent = m === "setup" ? "Set my password" : "Sign in";
+        intro.textContent = m === "setup" ? "First time here, or forgot your password? Enter your county email and choose a password. We will email you one link to confirm it is you." : "HCFMO Prevention Bureau. For supervisors and command staff. Sign in with your county email and your password.";
+        gate.querySelector("[data-mode]").textContent = m === "setup" ? "Back to sign in" : "First time, or forgot your password?";
+      };
+      gate.querySelector("[data-mode]").addEventListener("click", () => { pendingLink = null; setMode(mode === "setup" ? "signin" : "setup"); });
+      const url = { url: location.origin + location.pathname };
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const email = form.email.value.trim();
-        const out = gate.querySelector(".msg");
-        if (!allowed(email)) { out.className = "msg"; out.textContent = "Use your county email address, ending in @fmo.hctx.net."; return; }
-        if (pendingLink) { out.className = "msg ok"; out.textContent = "Signing in..."; try { await finishLink(email); } catch (err) { out.className = "msg"; out.textContent = linkError(err); if (err && err.code !== "auth/invalid-email") { pendingLink = null; form.querySelector("button[type=submit]").textContent = "Email me a sign-in link"; } } return; }
+        const email = form.email.value.trim(), pw = form.pw.value;
+        if (!allowed(email)) { say("Use your county email address, ending in @fmo.hctx.net."); return; }
+        if (mode === "link") { say("Signing in...", true); try { await finishLink(email); } catch (err) { say(linkError(err)); if (err && err.code !== "auth/invalid-email") { pendingLink = null; setMode("signin"); } } return; }
+        if (mode === "signin") {
+          if (!pw) { say("Enter your password."); return; }
+          say("Signing in...", true);
+          try { await signInWithEmailAndPassword(auth, email, pw); }
+          catch (err) {
+            const c = err && err.code;
+            say(c === "auth/too-many-requests" ? "Too many tries. Wait a few minutes, then try again."
+              : c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found" || c === "auth/invalid-login-credentials"
+                ? "That email and password do not match. First time here? Use \"First time, or forgot your password?\" below."
+                : "Could not sign in (" + (c || "error") + ").");
+          }
+          return;
+        }
+        // setup: new account gets a verification email; an existing account (email-link users, forgotten passwords) gets a reset email
+        if (pw.length < 8) { say("Choose a password of 8 or more characters."); return; }
+        say("Working...", true);
         try {
-          await sendSignInLinkToEmail(auth, email, { url: location.origin + location.pathname, handleCodeInApp: true });
-          localStorage.setItem("edi-signin-email", email);
-          out.className = "msg ok"; out.textContent = "Check your inbox for the sign-in link. Open it on this device.";
-        } catch (err) { out.className = "msg"; out.textContent = "Could not send the link (" + (err.code || "error") + ")."; }
+          const cred = await createUserWithEmailAndPassword(auth, email, pw);
+          await sendEmailVerification(cred.user, url);
+        } catch (err) {
+          if (err && err.code === "auth/email-already-in-use") {
+            try { await sendPasswordResetEmail(auth, email, url); say("You already have an account. We emailed you a link to set your password. Set it there, then sign in here.", true); setMode("signin"); out.className = "msg ok"; out.textContent = "Check your email for the link to set your password, then sign in here."; }
+            catch (e2) { say("Could not send the email (" + (e2.code || "error") + ")."); }
+          } else say(err && err.code === "auth/weak-password" ? "Choose a stronger password." : "Could not set it up (" + ((err && err.code) || "error") + ").");
+        }
       });
       gate.querySelector("[data-close]")?.addEventListener("click", () => { gate.remove(); gate = null; });
       const ms = gate.querySelector("[data-ms]");
       if (ms) ms.addEventListener("click", async () => {
         const p = new OAuthProvider("microsoft.com"); p.setCustomParameters({ tenant: CFG.microsoftTenant, prompt: "select_account" });
-        try { await signInWithPopup(auth, p); } catch (err) { gate.querySelector(".msg").textContent = "Microsoft sign-in failed (" + (err.code || "error") + ")."; }
+        try { await signInWithPopup(auth, p); } catch (err) { say("Microsoft sign-in failed (" + (err.code || "error") + ")."); }
       });
     }
     if (msg) gate.querySelector(".msg").textContent = msg;
     else if (pendingLink) { const m = gate.querySelector(".msg"); m.className = "msg ok"; m.textContent = "This link opened in a different browser. Type the email you asked for it with to finish signing in."; }
+  }
+
+  // New password account, address not confirmed yet: one email link, then back here.
+  function showVerify(u) {
+    if (gate) { gate.remove(); gate = null; }
+    showGate(); // builds the styles and card, then the card is replaced below
+    const card = gate.querySelector("form");
+    card.innerHTML = `<img src="icons/badge.png" alt=""><h1>${CFG.appName || "Division Insight"}</h1>
+      <p>We sent a confirmation email to <b>${u.email}</b>. Click the link in it, then come back here.</p>
+      <button type="button" data-done>I clicked the link</button><div class="msg" role="status"></div>
+      <button type="button" class="alt" data-again>Send the email again</button><button type="button" class="alt" data-other>Use a different account</button>`;
+    const msgEl = card.querySelector(".msg");
+    card.querySelector("[data-done]").addEventListener("click", async () => {
+      await u.reload().catch(() => {});
+      if (auth.currentUser && auth.currentUser.emailVerified) { await auth.currentUser.getIdToken(true); location.reload(); }
+      else { msgEl.className = "msg"; msgEl.textContent = "Not confirmed yet. Check your inbox (and junk) for the email from noreply@hcfmo-insight.firebaseapp.com."; }
+    });
+    card.querySelector("[data-again]").addEventListener("click", async () => {
+      try { await sendEmailVerification(u, { url: location.origin + location.pathname }); msgEl.className = "msg ok"; msgEl.textContent = "Sent again."; }
+      catch (e) { msgEl.className = "msg"; msgEl.textContent = e && e.code === "auth/too-many-requests" ? "Wait a minute before sending again." : "Could not send (" + ((e && e.code) || "error") + ")."; }
+    });
+    card.querySelector("[data-other]").addEventListener("click", async () => { await signOut(auth); location.reload(); });
   }
 }
 
