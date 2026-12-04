@@ -112,6 +112,7 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
       let el = document.getElementById("edi-acct");
       if (!el) { el = document.createElement("div"); el.id = "edi-acct"; document.body.appendChild(el); }
       el.innerHTML = `<style>
+        #railfoot{padding-bottom:calc(48px + env(safe-area-inset-bottom))!important}
         #edi-acct{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:900;display:flex;gap:6px;font:500 12.5px "IBM Plex Sans",system-ui,sans-serif}
         #edi-acct button{font:inherit;padding:7px 11px;border-radius:999px;border:1px solid var(--line,#d8dcd4);background:var(--panel,#fff);color:var(--ink,#1b2228);cursor:pointer;box-shadow:0 2px 10px rgb(0 0 0/.12)}
         body.has-tabbar #edi-acct{bottom:calc(76px + env(safe-area-inset-bottom))}
