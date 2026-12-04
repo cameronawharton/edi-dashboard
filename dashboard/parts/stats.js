@@ -139,6 +139,7 @@ function loadSheetJS(){ if(window.XLSX) return Promise.resolve(window.XLSX); ret
 async function readERFile(file){
   const name=file.name; const low=name.toLowerCase();
   if(/\.(csv|txt)$/.test(low)) return parseERGrid(parseCSV(await file.text()),name);
+  if(/\.pdf$/.test(low)||file.type==="application/pdf") return readERPdf(file);
   const XL=await loadSheetJS(); const wb=XL.read(new Uint8Array(await file.arrayBuffer()),{type:"array"});
   const ws=wb.Sheets[wb.SheetNames[0]]; const grid=XL.utils.sheet_to_json(ws,{header:1,raw:false,defval:""});
   return parseERGrid(grid,name); }
@@ -149,15 +150,15 @@ function erGroups(P){ const g={}; P.rows.forEach(x=>{ const mo=(x.date||"").slic
 function openERImport(){ ERI={files:[],busy:false}; renderERI(); }
 function renderERI(){
   const files=ERI.files; let body;
-  if(!files.length) body=`<div class="erdrop"><p style="margin:0">Choose the <b>Completed Inspections for Inspectors per Inspection Type</b> reports exported from Emergency Reporting, one per inspector. Select several at once. The .xls files work as saved.</p>
-    <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv"><p class="faint" style="margin:0;font-size:12px">Nothing saves until you review and press Save. Importing a month again for the same inspector replaces that month, so a corrected export never double counts.</p>${ERI.busy?`<p class="muted" style="margin:0">Reading files…</p>`:""}${ERI.err?`<div class="notice">${esc(ERI.err)}</div>`:""}</div>`;
+  if(!files.length) body=`<div class="erdrop"><p style="margin:0">Choose the <b>Completed Inspections for Inspectors per Inspection Type</b> reports exported from Emergency Reporting, one per inspector. Select several at once. Excel (.xls) or PDF both work as saved.</p>
+    <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv,.pdf"><p class="faint" style="margin:0;font-size:12px">Nothing saves until you review and press Save. Importing a month again for the same inspector replaces that month, so a corrected export never double counts.</p>${ERI.busy?`<p class="muted" style="margin:0">Reading files…</p>`:""}${ERI.err?`<div class="notice">${esc(ERI.err)}</div>`:""}</div>`;
   else { const M=model(); const groups=files.flatMap(erGroups);
     const rotRows=files.flatMap(P=>P.rows.filter(x=>x.rotation));
     const known=new Set(M.visits.filter(v=>!v.voided&&v.coi).map(v=>v.coi)), keyed=new Set(M.visits.filter(v=>!v.voided).map(v=>v.facility+"|"+v.date));
     rotRows.forEach(x=>{ x.dup=(x.coi&&known.has(x.coi))||keyed.has(x.fac+"|"+x.date); if(x.dup) x.include=false; });
     body=`<div class="erfiles">${files.map((P,i)=>{ const n=P.rows.length, ty={}; P.rows.forEach(x=>ty[x.type]=(ty[x.type]||0)+1);
       const tid=teamIdFor(erPersonName(P.inspectorRaw)); const ok=P.declared.count==null||P.declared.count===n;
-      return `<div class="erfile"><div class="erfh"><b>${esc(erPersonName(P.inspectorRaw)||"Unknown inspector")}</b>${tid?`<span class="tag" title="Saved under this team member and division">Files under ${esc(S.team[tid].name)} · ${esc((DIVISIONS.find(d=>d[0]===divOf(S.team[tid]))||[0,divOf(S.team[tid])])[1])}</span>`:`<span class="pill s-due">Not on the team list</span>`}<span class="faint">${P.start?fmtDate(P.start):"?"} to ${P.end?fmtDate(P.end):"?"}</span><span class="sp"></span><span class="mono">${n} inspections</span>${ok?`<span class="pill s-done" title="Matches the report footer">✓ footer</span>`:""}<button class="btn sm ghost" data-act="er-dropfile" data-i="${i}" type="button" aria-label="Remove file">✕</button></div>
+      return `<div class="erfile"><div class="erfh"><b>${esc(erPersonName(P.inspectorRaw)||"Unknown inspector")}</b>${tid?`<span class="tag" title="Saved under this team member and division">Files under ${esc(S.team[tid].name)} · ${esc((DIVISIONS.find(d=>d[0]===divOf(S.team[tid]))||[0,divOf(S.team[tid])])[1])}</span>`:`<span class="pill s-due">Not on the team list</span>`}<span class="faint">${P.start?fmtDate(P.start):"?"} to ${P.end?fmtDate(P.end):"?"}</span><span class="sp"></span><span class="mono">${n} inspections</span>${ok?`<span class="pill s-done" title="Matches the report footer">✓ footer</span>`:""}${P.pdf?(P.pdfChecked?`<span class="pill s-done" title="Every inspection type count and the total time match the report">✓ PDF totals</span>`:`<span class="pill s-due">PDF totals off</span>`):""}<button class="btn sm ghost" data-act="er-dropfile" data-i="${i}" type="button" aria-label="Remove file">✕</button></div>
         <div class="faint" style="font-size:12px">${esc(P.file)}</div>
         <div class="ertypes">${Object.entries(ty).sort((a,b)=>b[1]-a[1]).map(([t,c])=>`<span class="tag ${erRowFor(t)?"":"warn"}">${esc(t)} · ${c}</span>`).join("")}</div>
         ${P.warnings.map(w=>`<div class="notice">${esc(w)}</div>`).join("")}</div>`; }).join("")}</div>
@@ -165,13 +166,13 @@ function renderERI(){
       <div><span class="eyebrow">School visits that count toward coverage</span><p class="faint" style="margin:4px 0 8px;font-size:12.5px">Annual school inspections and licensed daycare inspections that match a school in the tracker are added to that school's record as a visit. Construction inspections (233 types) at schools are linked to the school's activity but do not count toward the rotation.</p>
       ${rotRows.length?`<div class="tablewrap"><table class="t"><thead><tr><th></th><th>Date</th><th>In Emergency Reporting</th><th>Tracker school</th><th>Result</th></tr></thead><tbody>${rotRows.map(x=>{ const f=M.byId[x.fac]; return `<tr><td><input type="checkbox" data-erx="${esc(x.k)}" ${x.include?"checked":""} ${x.dup?"disabled":""} aria-label="Add this visit"></td><td class="mono">${fmtDate(x.date)}</td><td>${esc(x.occ)}<div class="faint" style="font-size:12px">${esc(x.type)} · ${esc(erPersonName(x.insp))}</div></td><td>${f?`${esc(f.name)}<div class="faint" style="font-size:12px">${esc(f.org.name)}</div>`:""}${x.dup?`<div class="faint" style="font-size:12px">Already on file${x.coi?" (COI "+esc(x.coi)+")":""}</div>`:""}</td><td>${erPill(x.res)}${x.coi?` <span class="mono">${esc(x.coi)}</span>`:""}</td></tr>`; }).join("")}</tbody></table></div>`:`<div class="faint" style="font-size:12.5px">None in these files.</div>`}</div>
       <div class="faint" style="font-size:12.5px">${files.reduce((s,P)=>s+P.rows.filter(x=>x.fac&&!x.rotation).length,0)} other inspections matched a school and will show in its activity.</div>
-      <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv" aria-label="Add more files">`; }
+      <input type="file" id="erfiles" multiple accept=".xls,.xlsx,.csv,.pdf" aria-label="Add more files">`; }
   const n=files.reduce((s,P)=>s+P.rows.length,0), v=files.reduce((s,P)=>s+P.rows.filter(x=>x.include).length,0);
   openModal(`<div class="mh"><h2>Import from Emergency Reporting</h2><button class="btn sm ghost" data-close="1" type="button" aria-label="Close">✕</button></div><div class="mb">${body}</div>
     <div class="mf"><button class="btn" data-close="1" type="button">Cancel</button>${files.length&&S.canWrite&&files.some(P=>!teamIdFor(erPersonName(P.inspectorRaw)))?`<span class="faint" style="font-size:12.5px;align-self:center">Remove the files marked Not on the team list (or add the person on the Team page) to save.</span>`:""}${files.length&&S.canWrite&&!files.some(P=>!teamIdFor(erPersonName(P.inspectorRaw)))?`<button class="btn primary" data-act="er-save" type="button">Save ${n} inspections${v?` + ${v} school visit${v>1?"s":""}`:""}</button>`:""}</div>`,true);
 }
 async function erAddFiles(list){ ERI.busy=true; ERI.err=null; renderERI();
-  for(const f of list){ try{ const P=await readERFile(f); erPlan(P); ERI.files.push(P); }catch(e){ ERI.err=e&&e.message==="lib"?"The spreadsheet reader could not load. Save the report as CSV from Excel and choose that instead.":`${f.name} could not be read.`; } }
+  for(const f of list){ try{ const P=await readERFile(f); erPlan(P); ERI.files.push(P); }catch(e){ ERI.err=e&&e.message==="lib"?(/\.pdf$/i.test(f.name)?"The PDF reader could not load. Check the connection and try again.":"The spreadsheet reader could not load. Save the report as CSV from Excel and choose that instead."):e&&e.message==="notER"?`${f.name} is not a Completed Inspections for Inspectors per Inspection Type report. Action code reports are loaded separately.`:`${f.name} could not be read.`; } }
   ERI.busy=false; renderERI(); }
 async function erSave(){
   const groups=ERI.files.flatMap(erGroups); const now=new Date().toISOString(); const vlist=[];
