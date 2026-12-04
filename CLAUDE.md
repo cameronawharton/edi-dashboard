@@ -79,6 +79,14 @@ Screenshot what you changed before publishing. Check a printed page with `page.p
 - Division hues: --dv-general #2a78d6, --dv-education #eb6834, --dv-county #1baf7a (dark #3987e5/#d95926/#199e70), validated all-pairs with the dataviz validator; every chart has a table view.
 - Build order Cameron approved: 1 bureau and division views (done), 2 Uploads page with action codes importing in the app, 3 findings from report PDFs uploaded in the app, 4 Outlook calendar sets days worked, 5 Administrative monthly form.
 
+## School progress (Dec 4 2026, Cameron)
+
+- One page per school inspector (#progress, #progress-<id>; parts/progress.js): ISD campuses done this season against the season's elapsed share, a card per district (calendar window status, contact, campuses still due), and the shared pool. Education has an "Inspector progress" tab with all five.
+- Assignments (SCHOOL_PLAN, Nov 20 2026): Deanna Cy-Fair, Alief; Donald Aldine, Galena Park, Channelview, Sheldon; Mason Goose Creek, Pasadena, Crosby, Huffman, Clear Creek; Matt Waller, Tomball, Katy, Spring; Isela Humble, Klein. The owner applies them once with "Apply the new assignments" on that tab (assignLog kept); then Redraft from today on the Inspection calendar.
+- Pool: every non-ISD operator (privates, charters, licensed daycares) is shared, assignedTo null, no claiming; who did what comes from ledger visits.
+- Inspector sign-in: Firestore inspectorAccess/<email lower> {member}. The shim sets window.EDI_SCOPE; platform.js then reads only orgs, ledgers, projects, team, windows, config, and er/actions filtered to that member (rules refuse anything wider). The app forces the progress view, one menu item, no header chip or Log button. Owner adds them on Data > Access, "School inspectors". Isela is a leader and keeps full access ("My districts" in the menu).
+- Sign-in probe (Dec 4 2026 fix): refresh the token and retry once before showing "not on the access list"; a fresh email-link sign-in could be refused for a moment.
+
 ## Data (artifact database collections)
 
 | collection | doc id | holds |

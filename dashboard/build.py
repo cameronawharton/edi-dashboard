@@ -6,7 +6,7 @@ import os,shutil
 HERE=os.path.dirname(os.path.abspath(__file__)); DIST=os.path.join(os.path.dirname(HERE),'dist')
 s=open(os.path.join(HERE,'base.html')).read()
 P=os.path.join(HERE,'parts')+'/'
-css=open(P+'stats.css').read()+open(P+'people.css').read()+open(P+'detail.css').read()+open(P+'command.css').read()+open(P+'county.css').read()+open(P+'calendar.css').read()+open(P+'work.css').read()+open(P+'groups.css').read()+open(P+'bureau.css').read(); js=open(P+'stats.js').read()+'\n'+open(P+'detail.js').read()+'\n'+open(P+'people.js').read()+'\n'+open(P+'actions.js').read()+'\n'+open(P+'command.js').read()+'\n'+open(P+'county.js').read()+'\n'+open(P+'calendar.js').read()+'\n'+open(P+'work.js').read()+'\n'+open(P+'groups.js').read()+'\n'+open(P+'bureau.js').read()
+css=open(P+'stats.css').read()+open(P+'people.css').read()+open(P+'detail.css').read()+open(P+'command.css').read()+open(P+'county.css').read()+open(P+'calendar.css').read()+open(P+'work.css').read()+open(P+'groups.css').read()+open(P+'bureau.css').read()+open(P+'progress.css').read(); js=open(P+'stats.js').read()+'\n'+open(P+'detail.js').read()+'\n'+open(P+'people.js').read()+'\n'+open(P+'actions.js').read()+'\n'+open(P+'command.js').read()+'\n'+open(P+'county.js').read()+'\n'+open(P+'calendar.js').read()+'\n'+open(P+'work.js').read()+'\n'+open(P+'groups.js').read()+'\n'+open(P+'bureau.js').read()+'\n'+open(P+'progress.js').read()
 def rep(a,b):
     global s
     assert s.count(a)==1,(a[:80],s.count(a)); s=s.replace(a,b)
@@ -16,8 +16,8 @@ rep('["insights","Insights"],','["insights","Insights"],["stats","Monthly stats"
 rep('["map","Map"],','["map","Map"],["calendar","Inspection calendar"],["county","County facilities"],')
 rep('insights:vInsights,','insights:vInsights,work:vWork,feedback:vFeedback,stats:vStats,brief:vBrief,county:vCounty,calendar:vCalendar,person:vPerson,')
 rep('el.innerHTML=fn(M);','el.innerHTML=S.ui.view==="person"?vPerson(M,S.ui.param):fn(M);')
-rep('sub("inbox","inbox");','sub("inbox","inbox"); sub("er","er"); sub("stats","stats"); sub("log","log"); sub("actions","actions"); sub("flags","flags"); sub("cfac","cfac"); sub("windows","windows"); sub("access","access"); if(appOwner()) sub("feedback","feedback");')
-rep('const fn={overview','if((S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="calendar"||S.ui.view==="work")&&!S.loaded.ledgers){ el.innerHTML=`<div class="skeleton">Loading…</div>`; return; }\n  const fn={overview')
+rep('sub("inbox","inbox");','sub("inbox","inbox"); sub("er","er"); sub("stats","stats"); sub("log","log"); sub("actions","actions"); sub("flags","flags"); sub("cfac","cfac"); sub("windows","windows"); sub("access","access"); sub("inspectorAccess","inspAccess"); if(appOwner()) sub("feedback","feedback");')
+rep('const fn={overview','if((S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="calendar"||S.ui.view==="work"||S.ui.view==="progress")&&!S.loaded.ledgers){ el.innerHTML=`<div class="skeleton">Loading…</div>`; return; }\n  const fn={overview')
 rep("""<span class="faint">No inspections on record.</span><span></span></div>`}</div>""","""<span class="faint">No inspections on record.</span><span></span></div>`}</div>${erActivityHTML(fid)}""")
 # routing
 rep('''if(h.startsWith("org-")){S.ui.view="org";S.ui.param=h.slice(4);}''','''if(h.startsWith("org-")){S.ui.view="org";S.ui.param=h.slice(4);} else if(h.startsWith("div-")){S.ui.view="div";S.ui.param=h.slice(4);} else if(h==="me"||h.startsWith("person-")){S.ui.view="person";S.ui.param=h==="me"?"me":h.slice(7); if(S.ui.pp) S.ui.pp.month=null;}''')
@@ -26,7 +26,7 @@ rep('''const title = S.ui.view==="org" ? (S.orgs[S.ui.param]?.name||"District") 
 # header chip
 rep('''<button class="btn primary" id="logbtn" type="button">+ Log inspection</button>''','''<button class="mechip" id="mechip" type="button" aria-label="Your profile"></button>
       <button class="btn primary" id="logbtn" type="button">+ Log inspection</button>''')
-rep('''  $("#logbtn").hidden=!S.canWrite;''','''  $("#logbtn").hidden=!(S.canWrite&&isSupervisor()); { const mc=$("#mechip"); if(mc) mc.innerHTML=meChipHTML(); }''')
+rep('''  $("#logbtn").hidden=!S.canWrite;''','''  $("#logbtn").hidden=!(S.canWrite&&isSupervisor())||!!window.EDI_SCOPE; { const mc=$("#mechip"); if(mc){ mc.hidden=!!window.EDI_SCOPE; mc.innerHTML=meChipHTML(); } }''')
 rep('''<span>${S.me.name?esc(S.me.name):"Signed in"} · ${myTeamMember()?esc(myTeamMember().name):'<a href="#team">link your name</a>'}</span>''','''<span>${myTeamMember()?`<a href="#me">${esc(memberName(myTeamMember().id,"rank"))}</a>`:`${S.me.name?esc(S.me.name):"Signed in"} · <a href="#" data-act="claim-open">choose your profile</a>`}</span>''')
 # team page: field members only in productivity cards, leadership strip, photos, profile links
 rep('''const ids=[...Object.keys(S.team).filter(k=>S.team[k].active!==false),''','''const ids=[...Object.keys(S.team).filter(k=>isField(S.team[k])&&divOf(S.team[k])===(S.ui.teamDiv||"education")),''')
@@ -90,9 +90,14 @@ rep('const h=(location.hash||"#overview").slice(1);','const h=(location.hash||"#
 rep('S.ui.view=VIEWS.some(v=>v[0]===h)?h:"overview";S.ui.param=null;}','S.ui.view=VIEWS.some(v=>v[0]===h&&h!=="div")?h:"bureau";S.ui.param=null;}')
 rep('$("#nav").innerHTML=VIEWS.map(','$("#nav").innerHTML=navHTML(counts); void VIEWS.map(')
 rep('''S.ui.view==="person" ? (S.ui.param==="me"?"My profile":"Profile") :''','''S.ui.view==="person" ? (S.ui.param==="me"?"My profile":"Profile") : S.ui.view==="div" ? ((buDiv(String(S.ui.param).split(".")[0])||{}).label||"Division") :''')
-rep('(S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="person")?"none"','(S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="person"||S.ui.view==="bureau"||S.ui.view==="div")?"none"')
+rep('(S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="person")?"none"','(S.ui.view==="stats"||S.ui.view==="brief"||S.ui.view==="person"||S.ui.view==="bureau"||S.ui.view==="div"||S.ui.view==="progress")?"none"')
 rep('const tabs=[["audit","Workbook audit"],','const tabs=[["access","Access"],["audit","Workbook audit"],')
 rep('  if(tab==="import") body=importView(M);','  if(tab==="access") body=accessView();\n  if(tab==="import") body=importView(M);')
+# School progress (Dec 4 2026): a page per school inspector (parts/progress.js); inspectors signed in through inspectorAccess see only it
+rep('const VIEWS=[["bureau","Prevention Services"],["div","Division"],','const VIEWS=[["bureau","Prevention Services"],["div","Division"],["progress","School progress"],')
+rep('const fn={bureau:vBureau,div:vDiv,','const fn={bureau:vBureau,div:vDiv,progress:vProgress,')
+rep('else if(h.startsWith("div-")){S.ui.view="div";S.ui.param=h.slice(4);}','else if(h.startsWith("div-")){S.ui.view="div";S.ui.param=h.slice(4);} else if(h.startsWith("progress-")){S.ui.view="progress";S.ui.param=h.slice(9);}')
+rep('S.ui.view=VIEWS.some(v=>v[0]===h&&h!=="div")?h:"bureau";S.ui.param=null;}','S.ui.view=VIEWS.some(v=>v[0]===h&&h!=="div")?h:"bureau";S.ui.param=null;} if(window.EDI_SCOPE){S.ui.view="progress";S.ui.param=window.EDI_SCOPE.member;}')
 # app name: Education Division Insight -> CO/ED Division Insight (Nov 4 2026) -> Prevention Services Insight (Nov 9 2026, bureau-wide)
 assert s.count("Education Division Insight")==4, s.count("Education Division Insight")
 s=s.replace("Education Division Insight","Prevention Services Insight")

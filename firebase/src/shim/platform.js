@@ -26,10 +26,21 @@ export function makePlatform(F, opts) {
     return out;
   };
   const snapDoc = (d) => ({ id: d.id, exists: d.exists(), data: () => d.data() });
+  // A school inspector (Dec 4 2026) reads the school records, and only their own ER and action-code months: the security rules refuse
+  // anything wider, so the reads are narrowed here to match. Collections they may not read come back empty instead of failing.
+  const SCOPED_OPEN = ["orgs", "ledgers", "projects", "team", "windows", "config"];
+  const SCOPED_OWN = { er: "inspector", actions: "member" };
   const db = {
     collection(path) {
       return {
         onSnapshot(next, error) {
+          const sc = opts.scope && opts.scope();
+          if (sc) {
+            if (SCOPED_OWN[path]) return F.onSnapshot(F.query(F.collection(F.db, path), F.where(SCOPED_OWN[path], "==", sc.member)),
+              (snap) => next({ docs: snap.docs.map((d) => ({ id: d.id, exists: true, data: () => d.data() })) }),
+              (e) => error && error(mapErr(e)));
+            if (!SCOPED_OPEN.includes(path)) { const t = setTimeout(() => next({ docs: [] }), 0); return () => clearTimeout(t); }
+          }
           return F.onSnapshot(F.collection(F.db, path),
             (snap) => next({ docs: snap.docs.map((d) => ({ id: d.id, exists: true, data: () => d.data() })) }),
             (e) => error && error(mapErr(e)));

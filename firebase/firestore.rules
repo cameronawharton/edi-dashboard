@@ -4,6 +4,8 @@ rules_version = '2';
 // Read:  locked Nov 17 2026 (Cameron). Only the owner and the addresses on access/leaders (emails, lower case) can read.
 //        The owner keeps that list on the Data page. Today: Chief Howell, Capt. Wharton, Lts. Kronenberger and Kennedy,
 //        Sgts. Kveton, Lawhorn, Solis and Regalado.
+//        School inspectors (Dec 4 2026): an address in inspectorAccess/<email> {member} reads the school records and only its own
+//        ER and action-code months; the app shows it only that person's School progress page.
 // Write: the owner (signed in with a verified @fmo.hctx.net address listed below) can change everything,
 //        including loading the data bundle. A supervisor or command staff member may link themselves only to the
 //        team profile whose email on file (emailLc) is their own signed-in address, and send feedback. Inspectors have no account.
@@ -20,15 +22,25 @@ service cloud.firestore {
       return isOwner() || (workEmail() && exists(/databases/$(database)/documents/access/leaders)
         && request.auth.token.email.lower() in get(/databases/$(database)/documents/access/leaders).data.emails);
     }
+    function inspectorDoc() { return /databases/$(database)/documents/inspectorAccess/$(request.auth.token.email.lower()); }
+    function isInspector() { return workEmail() && exists(inspectorDoc()); }
+    function inspectorId() { return get(inspectorDoc()).data.member; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // Nov 10 2026: a supervisory and management tool. Only these roles link a profile or send feedback.
     function leaderRole(r) { return r in ['chief', 'captain', 'lieutenant', 'sergeant', 'manager']; }
 
     match /{col}/{id} {
       allow read: if viewer() && col in ['orgs', 'ledgers', 'projects', 'team', 'er', 'actions', 'flags', 'stats',
-                                           'log', 'cfac', 'windows', 'config', 'inbox', 'access'];
+                                           'log', 'cfac', 'windows', 'config', 'inbox', 'access', 'inspectorAccess'];
+      allow read: if isInspector() && col in ['orgs', 'ledgers', 'projects', 'team', 'windows', 'config'];
       allow write: if isOwner();
     }
+
+    // School inspectors: their own months only (the app queries with the matching filter).
+    match /er/{id} { allow read: if isInspector() && resource.data.inspector == inspectorId(); }
+    match /actions/{id} { allow read: if isInspector() && resource.data.member == inspectorId(); }
+    // Anyone with a county address may read their own inspectorAccess entry, so the app can tell an inspector from a leader.
+    match /inspectorAccess/{email} { allow get: if workEmail() && email == request.auth.token.email.lower(); }
 
     // Profile linking: a supervisor or command staff member can link (or unlink) ONLY the profile whose emailLc is their own signed-in address.
     match /team/{id} {

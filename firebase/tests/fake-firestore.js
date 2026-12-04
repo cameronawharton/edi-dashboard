@@ -14,13 +14,16 @@ export function makeFakeFirestore(seed = {}) {
   const collection = (_db, path) => ({ kind: "col", path });
   const doc = (_db, path) => ({ kind: "doc", path, id: segs(path).pop() });
   const docSnap = (path) => ({ id: segs(path).pop(), exists: () => store.has(path), data: () => clone(store.get(path)) });
-  const colSnap = (path) => {
+  const colSnap = (path, w) => {
     const n = segs(path).length;
-    const docs = [...store.keys()].filter((k) => k.startsWith(path + "/") && segs(k).length === n + 1).sort().map(docSnap);
+    const docs = [...store.keys()].filter((k) => k.startsWith(path + "/") && segs(k).length === n + 1)
+      .filter((k) => !w || (store.get(k) || {})[w.field] === w.value).sort().map(docSnap);
     return { docs };
   };
+  const where = (field, op, value) => ({ field, op, value });
+  const query = (ref, w) => ({ kind: "col", path: ref.path, where: w });
   function onSnapshot(ref, next, error) {
-    const fire = () => { try { next(ref.kind === "col" ? colSnap(ref.path) : docSnap(ref.path)); } catch (e) { error && error(e); } };
+    const fire = () => { try { next(ref.kind === "col" ? colSnap(ref.path, ref.where) : docSnap(ref.path)); } catch (e) { error && error(e); } };
     subs.add(fire); queueMicrotask(fire);
     return () => subs.delete(fire);
   }
@@ -32,5 +35,5 @@ export function makeFakeFirestore(seed = {}) {
     emit();
   }
   async function deleteDoc(ref) { store.delete(ref.path); emit(); }
-  return { db, collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, store };
+  return { db, collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, query, where, store };
 }

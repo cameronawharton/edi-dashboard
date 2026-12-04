@@ -130,7 +130,7 @@ async function savePerson(id){ const cap=amCaptain(); const patch={preferred:$("
   if(await write(()=>S.db.doc("team/"+id).update(Object.assign(patch,{updatedAt:new Date().toISOString()})),"Profile saved")) closeModal(); }
 
 document.addEventListener("click", async e=>{ const t=e.target;
-  if(t.closest("#mechip")){ if(myTeamMember()) location.hash="me"; else openClaim(); return; }
+  if(t.closest("#mechip")){ if(window.EDI_SCOPE) return; if(myTeamMember()) location.hash="me"; else openClaim(); return; }
   const pr=t.closest("[data-person]"); if(pr&&!t.closest("[data-act]")){ location.hash="person-"+pr.dataset.person; return; }
   const a=t.closest("[data-act]"); if(!a) return;
   switch(a.dataset.act){

@@ -1,0 +1,30 @@
+/* School progress page (parts/progress.js) */
+.pg-head{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0 0 14px}
+.pg-head .sp{flex:1}
+.pg-who{display:flex;gap:12px;align-items:center}
+.pg-who h2{font:700 28px/1.05 var(--f-display);text-transform:uppercase;letter-spacing:.02em;margin:2px 0 4px}
+.pg-big{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.pg-ring{--p:0;--c:var(--accent);width:132px;height:132px;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(closest-side,var(--panel) 78%,transparent 79% 100%),conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0)}
+.pg-ring b{font-size:30px;line-height:1}
+.pg-ring span{font-size:11.5px;color:var(--ink3);text-align:center;max-width:90px}
+.pg-bigtxt{flex:1;min-width:240px}
+.pg-bigtxt p{margin:0}
+.pg-bar{position:relative;height:12px;border-radius:6px;background:var(--line);margin-top:10px}
+.pg-bar.sm{height:8px;margin-top:2px}
+.pg-bar i{display:block;height:100%;border-radius:6px}
+.pg-bar .tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:12px 0}
+.pg-grid .panel{margin:0}
+.pg-d .ph{gap:8px}
+.pg-dn{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center}
+.pg-dn b{font-size:26px}
+.pg-dn span{color:var(--ink3);font-size:13px}
+.pg-left{margin-top:10px}
+.pg-left summary{cursor:pointer;font-weight:600;font-size:13.5px}
+.pg-rank{display:grid;grid-template-columns:130px 1fr 32px;gap:8px;align-items:center;padding:4px 0;font-size:13.5px}
+.pg-rank.me span{font-weight:700}
+.pg-rank b{text-align:right}
+.pg-moves{margin:0 0 10px;padding-left:18px;font-size:13.5px}
+.notice-panel{border-left:4px solid var(--due)}
+@media (max-width:640px){.pg-ring{width:110px;height:110px}.pg-ring b{font-size:24px}.pg-rank{grid-template-columns:100px 1fr 28px}}

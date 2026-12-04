@@ -110,14 +110,14 @@ const BU_NOCODE="No code section cited (other checklist items)";
 const BU_TABS={summary:"Summary",inspections:"Inspections",findings:"Findings",hours:"Action codes and hours",calendar:"Calendar"};
 function vDiv(M){ const raw=String(S.ui.param||"general"); const [k,tabQ]=raw.split("."); const d=buDiv(k)||buDiv("general");
   if(!d.field) return buPlaceholder(d);
-  const extra=k==="education"?{schools:"Schools"}:k==="county"?{buildings:"Buildings"}:{};
+  const extra=k==="education"?{progress:"Inspector progress",schools:"Schools"}:k==="county"?{buildings:"Buildings"}:{};
   const tabs=Object.assign({},BU_TABS,extra); if(tabQ&&tabs[tabQ]) S.ui.bu.tab[k]=tabQ; const tab=tabs[S.ui.bu.tab[k]]?S.ui.bu.tab[k]:"summary";
   const m=buMonth(), cur=todayISO().slice(0,7);
   const head=`<section class="bu-head" style="--dc:${buColor(k)}"><div><span class="eyebrow"><a href="#bureau">Prevention Services</a> · ${esc(buLeadLine(k))}</span><h2 class="bu-dt">${esc(d.label)}</h2>
-    <span class="faint" style="font-size:12.5px">${MONTHS_FULL[+m.slice(5)-1]} ${m.slice(0,4)}${m===cur?" to date":""}</span></div><span class="sp"></span>${["schools","buildings","calendar"].includes(tab)?"":buMonthSel(m,"bu-month")}</section>
+    <span class="faint" style="font-size:12.5px">${MONTHS_FULL[+m.slice(5)-1]} ${m.slice(0,4)}${m===cur?" to date":""}</span></div><span class="sp"></span>${["schools","buildings","calendar","progress"].includes(tab)?"":buMonthSel(m,"bu-month")}</section>
     <nav class="bu-tabs" aria-label="${esc(d.label)} sections">${Object.entries(tabs).map(([t,l])=>`<button type="button" data-butab="${k}|${t}" ${t===tab?'aria-current="page"':""}>${esc(l)}</button>`).join("")}</nav>`;
   const s=buStats(k,m);
-  const body=tab==="inspections"?buInspections(k,m,s):tab==="findings"?buFindings(k,m,s):tab==="hours"?buHours(k,m,s):tab==="calendar"?buCalendar(k):tab==="schools"?buSchools(M):tab==="buildings"?buBuildings(M):buSummary(k,m,s);
+  const body=tab==="progress"?buProgress(M):tab==="inspections"?buInspections(k,m,s):tab==="findings"?buFindings(k,m,s):tab==="hours"?buHours(k,m,s):tab==="calendar"?buCalendar(k):tab==="schools"?buSchools(M):tab==="buildings"?buBuildings(M):buSummary(k,m,s);
   return head+body; }
 
 function buPlaceholder(d){ const ppl=Object.entries(S.team).filter(([,t])=>divOf(t)===d.k&&t.active!==false).sort((a,b)=>a[1].name.localeCompare(b[1].name));
@@ -206,12 +206,15 @@ function buBuildings(M){ return `<div class="bu-chips" style="margin-bottom:12px
 /* ---------- menu: the bureau, the divisions (a division's own pages open under it), then tools */
 const SCHOOL_VIEWS=["calendar","districts","org","map","facilities","projects","closed","insights","overview"];
 function navHTML(counts){ const v=S.ui.view, p=String(S.ui.param||"").split(".")[0];
+  if(scope()) return `<a href="#progress" aria-current="page"><span>My school progress</span><span class="ct"></span></a>`;
   const a=(href,label,cur,cls,ct)=>`<a href="#${href}" class="${cls||""}" ${cur?'aria-current="page"':""}><span>${label}</span><span class="ct">${ct??""}</span></a>`;
-  const eduOpen=(v==="div"&&p==="education")||SCHOOL_VIEWS.includes(v), cOpen=(v==="div"&&p==="county")||v==="county";
+  const eduOpen=(v==="div"&&p==="education")||SCHOOL_VIEWS.includes(v)||v==="progress", cOpen=(v==="div"&&p==="county")||v==="county";
   let h=a("bureau","Prevention Services",v==="bureau","navtop")+`<span class="navh">Divisions</span>`;
   BU_DIVS.forEach(d=>{ h+=a("div-"+d.k,d.later?`${d.short} <small class="faint">later</small>`:d.label,v==="div"&&p===d.k,"navdiv",d.field?`<i class="navdot" style="background:${buColor(d.k)}"></i>`:"");
+    if(d.k==="education"&&eduOpen) h+=a("div-education.progress","Inspector progress",v==="progress"||(v==="div"&&S.ui.param==="education.progress"),"navsub");
     if(d.k==="education"&&eduOpen) [["calendar", "Inspection calendar"],["districts", "Districts"],["map", "Map"],["facilities", "Explorer"],["projects", "Active projects"],["closed", "Closed facilities"],["insights", "Insights"]].forEach(([k,l])=>h+=a(k,l,v===k||(k==="districts"&&v==="org"),"navsub",counts[k]));
     if(d.k==="county"&&cOpen) h+=a("county","County buildings",v==="county","navsub"); });
+  const me=myTeamMember(); if(me&&SCHOOL_PLAN[me.id]) h+=`<span class="navh">Mine</span>`+a("progress-"+me.id,"My districts",v==="progress"&&S.ui.param===me.id);
   h+=`<span class="navh">Tools</span>`+[["work", "Inspectors"],["stats", "Monthly stats and uploads"],["brief", "Command summary"],["team", "Team"],["feedback", "Feedback"],["data", "Data"]].map(([k,l])=>a(k,l,v===k||(k==="team"&&v==="person"))).join("");
   return h; }
 
@@ -236,11 +239,25 @@ function accessView(){ const doc=S.access.leaders, list=(doc&&doc.emails)||[], o
     ${doc?`<div class="tablewrap"><table class="t"><tbody>${list.map(e=>`<tr><td class="mono">${esc(e)}</td><td>${who(e)}</td><td class="r">${own?`<button class="btn sm ghost" type="button" data-accdel="${esc(e)}">Remove</button>`:""}</td></tr>`).join("")}</tbody></table></div>
       ${own?`<form id="accadd" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><input type="email" name="e" placeholder="First.Last@fmo.hctx.net" required style="flex:1;min-width:220px"><button class="btn" type="submit">Add</button></form>`:""}`
     :own?`<p style="margin:0 0 10px">No access list yet. The starting list is the chief, captain, lieutenants and the field sergeants: ${accessDefault().length} addresses from the team list.</p><button class="btn primary" type="button" data-act="acc-init">Set up the access list</button>`:`<p style="margin:0">No access list yet.</p>`}
+  </div></section>${inspAccessView()}`; }
+/* school inspectors (Dec 4 2026): sign in to their own progress page only. One doc per address in inspectorAccess/<email>: {member} */
+S.inspAccess=S.inspAccess||{};
+function inspAccessView(){ const own=appOwner(), have=Object.entries(S.inspAccess||{}); const want=SCHOOL_PEOPLE.filter(k=>S.team[k]&&!isLeaderRole(S.team[k])&&S.team[k].emailLc);
+  const missing=want.filter(k=>!have.some(([,d])=>d&&d.member===k));
+  return `<section class="panel"><div class="ph"><h3>School inspectors</h3><span class="faint">${have.length} with sign-in</span></div><div class="pb">
+    <p style="margin:0 0 10px">These inspectors sign in to their own School progress page and see nothing else: not the bureau, other people's hours or other divisions. The database enforces it.</p>
+    ${have.length?`<div class="tablewrap"><table class="t"><tbody>${have.sort().map(([e,d])=>`<tr><td class="mono">${esc(e)}</td><td>${esc(memberName(d.member))}</td><td class="r">${own?`<button class="btn sm ghost" type="button" data-inspdel="${esc(e)}">Remove</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:""}
+    ${own&&missing.length?`<button class="btn ${have.length?"":"primary"}" type="button" data-act="insp-init" style="margin-top:10px">Give sign-in to ${missing.map(k=>esc(memberName(k,"first"))).join(", ")}</button>`:""}
   </div></section>`; }
 async function accessSave(emails){ const v=[...new Set(emails.map(e=>String(e).trim().toLowerCase()).filter(Boolean))].sort();
   try{ await S.db.doc("access/leaders").set({emails:v,updatedAt:new Date().toISOString(),updatedBy:S.me.id||null}); flash("Access list saved."); }catch(e){ flash(`That change did not save (${e.code||"error"}).`); } }
 document.addEventListener("click",e=>{ const t=e.target;
   if(t.closest('[data-act="acc-init"]')){ accessSave(accessDefault()); return; }
   const d=t.closest("[data-accdel]"); if(d){ accessSave(((S.access.leaders||{}).emails||[]).filter(x=>x!==d.dataset.accdel)); return; } });
+document.addEventListener("click",async e=>{ const t=e.target;
+  if(t.closest('[data-act="insp-init"]')){ const have=Object.values(S.inspAccess||{}).map(d=>d&&d.member); let ok=0;
+    for(const k of SCHOOL_PEOPLE.filter(k=>S.team[k]&&!isLeaderRole(S.team[k])&&S.team[k].emailLc&&!have.includes(k))){ try{ await S.db.doc("inspectorAccess/"+S.team[k].emailLc.toLowerCase()).set({member:k,addedAt:new Date().toISOString(),addedBy:S.me.id||null}); ok++; }catch(err){ flash(`That change did not save (${err.code||"error"}).`); return; } }
+    flash(`${ok} inspector${ok===1?"":"s"} can now sign in.`); return; }
+  const d=t.closest("[data-inspdel]"); if(d){ try{ await S.db.doc("inspectorAccess/"+d.dataset.inspdel).delete(); flash("Removed."); }catch(err){ flash(`That change did not save (${err.code||"error"}).`); } } });
 document.addEventListener("submit",e=>{ if(e.target.id!=="accadd") return; e.preventDefault(); const v=e.target.e.value.trim(); if(!/@fmo\.hctx\.net$/i.test(v)){ flash("Use a county address ending in @fmo.hctx.net."); return; }
   accessSave(((S.access.leaders||{}).emails||[]).concat(v)); });

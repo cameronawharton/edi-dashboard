@@ -22,7 +22,7 @@ for (const t of Object.values(seed.team || {})) { delete t.photo; delete t.portr
 const types = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml" };
 const server = createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]); if (p === "/") p = "/index.html";
-  if (p === "/shim.js") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(`window.__SEED=${JSON.stringify(seed)};window.__USER=${process.env.AS_USER ? JSON.stringify({ uid: process.env.AS_USER }) : "null"};\n${fake}`); }
+  if (p === "/shim.js") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(`window.__SEED=${JSON.stringify(seed)};window.__USER=${process.env.AS_USER ? JSON.stringify({ uid: process.env.AS_USER }) : "null"};window.__SCOPE=${process.env.SCOPE ? JSON.stringify({ member: process.env.SCOPE }) : "null"};\n${fake}`); }
   if (p === "/config.js") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end("window.EDI_CONFIG={openRead:true};"); }
   if (p === "/sw.js") { res.writeHead(404); return res.end(); }
   const f = root + "public" + p; if (!existsSync(f)) { res.writeHead(404); return res.end(); }

@@ -12,7 +12,7 @@ import {
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
-  collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, writeBatch,
+  collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, writeBatch, query, where,
 } from "firebase/firestore";
 import { makePlatform, installClaudeShim } from "./platform.js";
 
@@ -37,7 +37,7 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
     connectFirestoreEmulator(db, "127.0.0.1", 8080);
   }
   setPersistence(auth, browserLocalPersistence).catch(() => {});
-  const platform = makePlatform({ db, collection, doc, onSnapshot, getDoc, setDoc, deleteDoc }, { currentUser: () => auth.currentUser });
+  const platform = makePlatform({ db, collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, query, where }, { currentUser: () => auth.currentUser, scope: () => window.EDI_SCOPE || null });
   window.ediAuth = { signOut: async () => { await signOut(auth); location.reload(); }, auth };
 
   const allowed = (email) => {
@@ -64,7 +64,7 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
   let gate = null;
   const owner = (u) => !!u && u.emailVerified && (CFG.owners || []).map((x) => x.toLowerCase()).includes(String(u.email || "").toLowerCase());
   let firstAuth = true;
-  onAuthStateChanged(auth, (u) => {
+  onAuthStateChanged(auth, async (u) => {
     if (u && !allowed(u.email)) { showGate("Sign in with your work email address."); signOut(auth); return; }
     if (u) { if (gate) { gate.remove(); gate = null; } }
     if (CFG.openRead) {
@@ -78,13 +78,27 @@ if (!CFG.firebase || !CFG.firebase.apiKey) {
     // Locked (Nov 17 2026): only people on access/leaders can read. Probe one read before the app boots,
     // so someone signed in but not on the list gets a plain message instead of an empty page.
     if (!u) { showGate(); return; }
-    getDoc(doc(db, "config", "settings")).then(() => {
+    // A school inspector (inspectorAccess/<email>) gets their own progress page only: window.EDI_SCOPE narrows every read.
+    await u.getIdToken().catch(() => {}); // the database must have this sign-in before anything is read
+    const insp = await getDoc(doc(db, "inspectorAccess", String(u.email || "").toLowerCase())).catch(() => null);
+    if (insp && insp.exists() && insp.data().member) {
+      window.EDI_SCOPE = { member: insp.data().member };
       if (!firstAuth) { history.replaceState(null, "", location.pathname + location.hash); location.reload(); return; }
-      firstAuth = false; resolveReady(platform); accountPill(u);
-    }).catch((e) => {
-      if (e && e.code === "permission-denied") { showGate(u.email + " is not on the access list for this app. Ask Capt. Wharton to add you."); signOut(auth); }
-      else { firstAuth = false; resolveReady(platform); accountPill(u); }
-    });
+      firstAuth = false; resolveReady(platform); accountPill(u); return;
+    }
+    // Right after an email-link sign-in the first read can reach the database before the new sign-in does and be refused.
+    // So: refresh the sign-in, wait, and try again before telling anyone they are not on the list (Dec 4 2026 fix).
+    const probe = () => getDoc(doc(db, "config", "settings"));
+    let denied = false;
+    try { await probe(); } catch (e) {
+      if (e && e.code === "permission-denied") {
+        await new Promise((r) => setTimeout(r, 1500));
+        try { await u.getIdToken(true); await probe(); } catch (e2) { denied = !!(e2 && e2.code === "permission-denied"); }
+      }
+    }
+    if (denied) { showGate(u.email + " is not on the access list for this app. Ask Capt. Wharton to add you."); signOut(auth); return; }
+    if (!firstAuth) { history.replaceState(null, "", location.pathname + location.hash); location.reload(); return; }
+    firstAuth = false; resolveReady(platform); accountPill(u);
   });
 
   // Small account control for demo mode: sign in to edit, sign out, and (owner) load the data bundle.
