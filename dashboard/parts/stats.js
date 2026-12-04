@@ -2,7 +2,7 @@
 S.er=S.er||{}; S.stats=S.stats||{};
 S.ui.st={month:null, div:"education", insp:"all", res:"all", log:false};
 const ER_LIB="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-const DIVISIONS=[["education","Education",true],["county","County Operations",true],["oper","Operational Permits",false],["general","General Occupancies",false],["serg","SERG",false]];
+const DIVISIONS=[["education","Education",true],["county","County Operations",true],["oper","Operational Permits",false],["general","General Occupancies",true],["serg","SERG",false]];
 const MON3=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 /* Board layout: mirrors the Education sheet of the monthly stats workbook. r = workbook row. er = Emergency Reporting inspection types that fill the line. */
 const BOARD=[
@@ -293,7 +293,7 @@ function vStats(M){
     ${LR.map(r=>{ const f=M.byId[r.fac]; return `<tr ${f?`class="click" data-fac="${esc(f.id)}"`:""}><td class="mono">${fmtDate(r.date)}<div class="faint">${esc(r.tin)}–${esc(r.tout)}</div></td><td>${esc(r.inspName||"")}</td><td class="faint">${esc(r.type)}</td><td>${esc(r.occ)}<div class="faint" style="font-size:12px">${esc(r.addr)} · <span class="mono">${esc(r.id)}</span></div></td><td>${erPill(r.res)}${r.coi?`<div class="mono faint" style="font-size:12px">COI ${esc(r.coi)}</div>`:""}${reportBadge(r)}</td><td class="r mono">${r.mins}m</td><td>${f?`${esc(f.name)}${r.rot?' <span class="tag">rotation</span>':""}`:""}</td></tr>`; }).join("")}</tbody></table></div></details></section>`:"";
   return `<div class="sechead sthead"><select id="st-month" aria-label="Month">${months.map(m=>`<option value="${m}" ${m===month?"selected":""}>${MON3[+m.slice(5)-1]} ${m.slice(0,4)}</option>`).join("")}</select><div class="chips">${divChips}</div><span class="sp"></span>
     <button class="btn sm" data-act="st-copy" type="button">Copy debrief</button>${S.canWrite?`<button class="btn primary" data-act="er-import" type="button">Import Emergency Reporting</button>`:""}</div>
-    ${(div==="education"||div==="county")?attentionPanel(month,div):""}${tiles}<div class="stcols">${outcomes}${reconcile}</div>${inspT}${div==="education"||div==="county"?hoursPanel(month,div)+actionsPanel(month,div):""}${trend}${boardT}${div==="education"||div==="county"?uploadsPanel(year,div):""}${log}`;
+    ${(div==="education"||div==="county"||div==="general")?attentionPanel(month,div):""}${tiles}<div class="stcols">${outcomes}${reconcile}</div>${inspT}${div==="education"||div==="county"||div==="general"?hoursPanel(month,div)+actionsPanel(month,div):""}${trend}${boardT}${div==="education"||div==="county"||div==="general"?uploadsPanel(year,div):""}${log}`;
 }
 function debriefText(){ const st=S.ui.st, month=st.month, year=+month.slice(0,4), i=+month.slice(5)-1, G=yearGrid(st.div,year), O=erOutcomes(month,st.div), v=k=>G.v[k][i]??0;
   const L=[`HCFMO Prevention Bureau · ${DIVISIONS.find(d=>d[0]===st.div)[1]} Division · Monthly statistics · ${MON3[i]} ${year}`,"",

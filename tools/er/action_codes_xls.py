@@ -8,13 +8,19 @@ def tmin(s):
     m=re.match(r'(\d{1,2})(?::(\d\d))?\s*([AP])\.?M',s.replace(' ','').upper())
     if not m: return None
     h=int(m.group(1))%12+(12 if m.group(3)=='P' else 0); return h*60+int(m.group(2) or 0)
+NUM=r'(\d+(?:\.\d*)?|\.\d+)'
 def hours(d):
-    m=re.search(r'(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\.?\s*(?:and\s*)?(\d+)\s*min',d,re.I)
-    if m: return float(m.group(1))+int(m.group(2))/60,'stated'
-    m=re.search(r'(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b',d,re.I)
-    if m: return float(m.group(1)),'stated'
-    m=re.search(r'(\d+)\s*min',d,re.I)
-    if m: return int(m.group(1))/60,'stated'
+    """Hours written in an action-code description. Dec 4 2026: '.5 Hr.' and '1. Hr.' read right, and a clock time
+    such as 'a call at 1545 hrs.' is skipped (anything over 16 hours is not a duration)."""
+    for m in re.finditer(NUM+r'\s*(?:hours?|hrs?)\.?\s*(?:and\s*)?(\d+)\s*min',d,re.I):
+        v=float(m.group(1))+int(m.group(2))/60
+        if 0<v<=16: return v,'stated'
+    for m in re.finditer(NUM+r'\s*(?:hours?|hrs?)\b',d,re.I):
+        v=float(m.group(1))
+        if 0<v<=16: return v,'stated'
+    for m in re.finditer(r'(\d+)\s*min',d,re.I):
+        v=int(m.group(1))/60
+        if 0<v<=16: return v,'stated'
     m=re.search(r'(\d{1,2}(?::\d\d)?\s*[AaPp]\.?[Mm])\s*(?:-|to|–)\s*(\d{1,2}(?::\d\d)?\s*[AaPp]\.?[Mm])',d)
     if m:
         a,b=tmin(m.group(1)),tmin(m.group(2))
